@@ -138,12 +138,15 @@ export function useTimeZoneNoted() {
   }, [id, noted, writable]);
 }
 
-/** Gives the space's tile in Connect the app's sign, once an admin opens it. */
-export function useAppIcon() {
-  const { rights, writable } = useSpace();
+/**
+ * Gives the space's tile in Connect the app's sign: once an admin opens it, or
+ * before it is set up, whoever is about to do that.
+ */
+export function useAppIcon(runsIt: boolean) {
+  const writable = useDriveWritable();
   const drive = useServerDrive();
   const id = drive?.id;
-  const isDue = !!drive && writable && rights.controls && isIconDue(drive.icon);
+  const isDue = !!drive && writable && runsIt && isIconDue(drive.icon);
   useEffect(() => {
     if (id && isDue) setIcon(id, APP_ICON).catch(() => undefined);
   }, [id, isDue]);

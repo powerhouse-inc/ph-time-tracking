@@ -3,7 +3,7 @@ import { useState, type SubmitEvent } from "react";
 import { Notice } from "../data/access-gate.js";
 import { useDriveWritable } from "../data/drive-data.js";
 import { setUpWorkspace } from "../lib/api.js";
-import { usePerson } from "../lib/space.js";
+import { useAppIcon, usePerson } from "../lib/space.js";
 import { useBusy } from "../lib/use-busy.js";
 
 /** A drive without a workspace yet: it asks for two names and makes the person its admin. */
@@ -15,6 +15,7 @@ export function FirstRun() {
     me && !me.name.startsWith("0x") ? me.name : "",
   );
   const [busy, run] = useBusy();
+  useAppIcon(!!me);
 
   if (!me)
     return (

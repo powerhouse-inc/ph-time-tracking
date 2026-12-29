@@ -76,7 +76,7 @@ function Unread() {
 /** The app's frame: the menu, the timer, and the open page. */
 function Frame() {
   useTimeZoneNoted();
-  useAppIcon();
+  useAppIcon(useRights().controls);
   const path = usePathname();
   // Belongs to the page it was opened on: going back closes it, too.
   const [menuOn, setMenuOn] = useState<string>();
