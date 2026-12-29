@@ -12,6 +12,7 @@ import {
   useRights,
   useTimeZoneNoted,
 } from "../lib/space.js";
+import { useSwipe } from "../lib/swipe.js";
 import { toast } from "../lib/toast.js";
 import { useBusy } from "../lib/use-busy.js";
 import { Link, usePathname } from "../nav.js";
@@ -83,9 +84,23 @@ function Frame() {
   const menuOpen = menuOn === path;
   usePageMark("data-time-tracking-full", !menuOpen);
   usePageMark("data-time-tracking-menu", menuOpen);
+  const closeMenu = () => setMenuOn(undefined);
+  const swiped = useSwipe(
+    menuOpen
+      ? { left: closeMenu }
+      : {
+          right: () => {
+            // There the menu is at the side already.
+            if (matchMedia("(width >= 48rem)").matches) return;
+            // The keyboard would cover the menu, and come back after it.
+            (document.activeElement as HTMLElement | null)?.blur();
+            setMenuOn(path);
+          },
+        },
+  );
 
   return (
-    <div className="relative flex h-full">
+    <div ref={swiped} className="relative flex h-full">
       <aside className="hidden w-52 flex-none bg-tt-side md:block!">
         <Sidebar />
       </aside>
@@ -120,7 +135,7 @@ function Frame() {
           </button>
         </nav>
       </div>
-      {menuOpen && <PhoneMenu onClose={() => setMenuOn(undefined)} />}
+      {menuOpen && <PhoneMenu onClose={closeMenu} />}
     </div>
   );
 }

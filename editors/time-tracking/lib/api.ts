@@ -230,8 +230,17 @@ export const workspaceApi = {
   updateMember: (
     id: string,
     memberId: string,
-    patch: Partial<Pick<Member, "name" | "status" | "weeklyHours">>,
-  ) => changeWorkspace(id, setup.updateMember({ id: memberId, ...patch })),
+    // Named one by one: an address stays as it was added.
+    {
+      name,
+      status,
+      weeklyHours,
+    }: Partial<Pick<Member, "name" | "status" | "weeklyHours">>,
+  ) =>
+    changeWorkspace(
+      id,
+      setup.updateMember({ id: memberId, name, status, weeklyHours }),
+    ),
   setRole: (id: string, memberId: string, role: Role) =>
     changeWorkspace(id, setup.setMemberRole({ id: memberId, role })),
 };
