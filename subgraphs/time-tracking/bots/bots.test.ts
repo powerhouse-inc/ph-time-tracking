@@ -221,6 +221,19 @@ describe("looking", () => {
     const forBen = await offer.clean(all, chat(OLIVE, [BEN]));
     expect(forBen.map((one) => one.id)).toEqual([sheets.ben]);
   });
+
+  it("still answers after a chat had it clean one kind of document", async () => {
+    const ctx = chat(OLIVE, [], { types: ["powerhouse/timesheet"] });
+    const one = { id: sheets.ben, type: "", name: "", state: {} };
+    expect(await offer.clean([one], ctx)).toEqual([]);
+    const both = ["powerhouse/timesheet", "powerhouse/timetracking-workspace"];
+    const { told } = await look(
+      "time_report",
+      { person: "Ben" },
+      { ...ctx, types: both },
+    );
+    expect(told.total.time).toBe("2:30:00");
+  });
 });
 
 describe("changing", () => {

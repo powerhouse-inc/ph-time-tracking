@@ -23,8 +23,19 @@ export interface Look {
   sheets: Sheet[];
 }
 
-/** Read once for each question. */
-export function lookAt(ctx: BotContext): Promise<Look> {
+/**
+ * Read once for each question. What is open to the bot is asked every time and
+ * never remembered: a chat may clean one kind of document and name only that
+ * one here, and the next tool of the same question has both.
+ */
+export async function lookAt(ctx: BotContext): Promise<Look> {
+  if (
+    ctx.types &&
+    ![TIMESHEET, WORKSPACE].every((one) => ctx.types!.includes(one))
+  )
+    throw new Refusal(
+      "Time Tracking isn’t open to this bot. A chat admin can tick Timesheets and Team, projects and clients in the bot’s Connected apps.",
+    );
   const known = ctx.memory.get(SUBGRAPH) as Promise<Look> | undefined;
   if (known) return known;
   const look = read(ctx);
@@ -33,13 +44,6 @@ export function lookAt(ctx: BotContext): Promise<Look> {
 }
 
 async function read(ctx: BotContext): Promise<Look> {
-  if (
-    ctx.types &&
-    ![TIMESHEET, WORKSPACE].every((one) => ctx.types!.includes(one))
-  )
-    throw new Refusal(
-      "Time Tracking isn’t open to this bot. A chat admin can tick Timesheets and Team, projects and clients in the bot’s Connected apps.",
-    );
   const { tt_space: space } = (await ctx.ask(
     SUBGRAPH,
     "query TimeTrackingForBot($driveId: ID!) { tt_space(driveId: $driveId) }",
