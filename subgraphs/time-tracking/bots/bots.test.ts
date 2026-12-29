@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { Timesheet } from "../../../document-models/timesheet/index.js";
 import {
   BEN,
   CORA,
@@ -207,6 +208,13 @@ describe("looking", () => {
     await expect(
       look("time_report", { from: "yesterday" }, chat(OLIVE)),
     ).rejects.toThrow("has to be a day");
+    await expect(
+      look(
+        "time_report",
+        { from: "2026-02-01", to: "2026-02-30" },
+        chat(OLIVE),
+      ),
+    ).rejects.toThrow("has to be a day");
   });
 
   it("cleans the documents for other readers in the same way", async () => {
@@ -392,5 +400,83 @@ describe("changing", () => {
     expect(
       (await add({ day: "2026-12-28", from: "23:00", to: "01:00" })).plan.title,
     ).toBe("Add 2:00:00 for Ben Hill");
+    // The same time twice is no whole day.
+    await expect(
+      add({ day: "2026-12-28", from: "14:00", to: "14:00" }),
+    ).rejects.toThrow("would end before it starts");
+    // An end that is still to come: tomorrow at 13:00, or in an hour.
+    for (const times of [
+      { from: "14:00", to: "13:00" },
+      { from: "15:00", duration: "2h" },
+    ])
+      await expect(add(times)).rejects.toThrow("hasn’t happened yet");
+    await expect(add({ day: "2026-11-31", to: "10:00" })).rejects.toThrow(
+      "It needs a day",
+    );
+  });
+
+  it("keeps what isn't meant of an entry to the second, and can empty its words", async () => {
+    const id = "cora-seconds";
+    await bench.write(
+      sheets.cora,
+      Timesheet.actions.addEntry({
+        id,
+        description: "Calls",
+        start: "2026-12-28T10:00:10.000Z",
+        end: "2026-12-28T11:00:45.000Z",
+        billable: false,
+        tags: [],
+      }),
+    );
+    const change = (args: object) =>
+      propose(
+        "time_change_entry",
+        { person: "Cora", entry: id.slice(0, 8), ...args },
+        chat(OLIVE),
+      );
+    await expect(change({ to: "12:00" })).rejects.toThrow("like that already");
+    await expect(change({ to: "11:00" })).rejects.toThrow("end before");
+    // The day it is on already moves nothing.
+    const { plan } = await change({ day: "2026-12-28", from: "11:30" });
+    expect(plan.lines).toMatchObject([
+      { label: "From", after: "Mon 2026-12-28 11:30" },
+      { label: "Time", after: "0:30:45" },
+      { label: "Time zone" },
+    ]);
+    const emptied = await change({ description: "" });
+    expect(emptied.plan.lines).toEqual([
+      { label: "Description", before: "Calls", after: "None" },
+    ]);
+    await emptied.carryOut();
+    expect(
+      (await sheetOf(CORA)).entries.find((one) => one.id === id),
+    ).toMatchObject({ description: "", end: "2026-12-28T11:00:45.000Z" });
+  });
+
+  it("tells the entries of one import apart", async () => {
+    const batch = "0b9c1f7e-5d1c-4c6e-9a44-3c1f5a0e7b21";
+    const entries = [0, 1, 11].map((i) => ({
+      id: `${batch}-e${i}`,
+      description: `Import ${i}`,
+      start: `2026-12-28T1${i % 10}:00:00.000Z`,
+      end: `2026-12-28T1${i % 10}:30:00.000Z`,
+      projectId: null,
+      billable: false,
+      tags: [],
+    }));
+    await bench.write(sheets.cora, Timesheet.actions.addEntries({ entries }));
+    const { told } = await look(
+      "time_entries",
+      { person: "Cora", search: "Import 1" },
+      chat(OLIVE),
+    );
+    const refs = told.entries.map((one: { ref: string }) => one.ref);
+    expect(refs.toSorted()).toEqual(["0b9c1f7e-e1", "0b9c1f7e-e11"]);
+    const { plan } = await propose(
+      "time_delete_entry",
+      { person: "Cora", entry: "0b9c1f7e-e1" },
+      chat(OLIVE),
+    );
+    expect(plan.title).toBe("Delete “Import 1” of Cora Lake");
   });
 });

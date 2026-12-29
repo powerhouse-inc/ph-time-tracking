@@ -1,5 +1,7 @@
 import type { TimeEntry } from "document-models/timesheet";
 import { describe, expect, it } from "vitest";
+import { printedSummary } from "./pdf/printed.js";
+import { reportPdf } from "./pdf/save-report.js";
 import type { Workspace } from "./read.js";
 import {
   barsOf,
@@ -209,4 +211,31 @@ describe("the file for a spreadsheet", () => {
     const file = csvOf([{ ...row!, description: '=1+1, "x"' }]);
     expect(file).toContain(`"'=1+1, ""x"""`);
   });
+});
+
+it("prints a report by every grouping", () => {
+  const sheet = {
+    id: "s1",
+    ownerAddress: "0xaaaa",
+    timeZone: null,
+    running: null,
+    entries: [
+      {
+        id: "e1",
+        description: "Homepage",
+        projectId: "p1",
+        start: "2026-12-28T09:00:00.000Z",
+        end: "2026-12-28T10:00:00.000Z",
+        billable: true,
+        tags: [],
+      },
+    ],
+  };
+  const rows = rowsOf([sheet], workspace);
+  const week = { from: new Date(2026, 11, 28), to: new Date(2027, 0, 4) };
+  for (const by of ["project", "client", "person", "description"] as const) {
+    for (const { color } of groupsOf(rows, by)) expect(color).toMatch(/^#/);
+    const printed = printedSummary("Studio", rows, week, by, "EUR");
+    expect(reportPdf(printed).getNumberOfPages()).toBe(1);
+  }
 });

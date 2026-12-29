@@ -88,7 +88,7 @@ export function outcomeOf(
   const told = (event: EntryNews["event"], entry: KnownEntry) => ({
     event,
     entry,
-    isDiscarded: steps.includes("discarded"),
+    isDiscarded: false,
   });
   if (running?.id === entryId) {
     // Filling in what one is doing is no news of its own.
@@ -99,10 +99,10 @@ export function outcomeOf(
   const entry = sheet.entries.find((one: TimeEntry) => one.id === entryId);
   if (!entry) {
     if (!before) return null;
-    return told(
-      before.end === null ? "TIMER_STOPPED" : "ENTRY_DELETED",
-      before,
-    );
+    // A timer whose entry was deleted right after it stopped kept nothing either.
+    return before.end === null
+      ? { ...told("TIMER_STOPPED", before), isDiscarded: true }
+      : told("ENTRY_DELETED", before);
   }
   if (steps.includes("stopped")) return told("TIMER_STOPPED", entry);
   // One that was deleted and put back is what it was.
@@ -167,7 +167,7 @@ export function newsOf(what: {
     },
     entry: workOf(entry, space),
     before: event === "ENTRY_CHANGED" && before ? workOf(before, space) : null,
-    isDiscarded: event === "TIMER_STOPPED" && isDiscarded,
+    isDiscarded,
     timeZone: isZone(sheet.timeZone) ? sheet.timeZone : "UTC",
   };
 }

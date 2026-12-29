@@ -55,6 +55,9 @@ function markdown(angle: Record<"&" | "<" | ">", string>): Dialect {
       // A \ is a \, also in front of a mark that gets one of its own.
       .replace(/\\/g, `\\${NOTHING}`)
       .replace(/[*_~`[\]|]/g, "\\$&")
+      // What makes a heading, a list or a rule of a line that begins with it.
+      .replace(/^(?:#+|[-+=]+#?)(?=\s|$)/, "\\$&")
+      .replace(/^(\d+)(?=[.)](?:\s|$))/, "$1\\")
       .replace(/[&<>]/g, (one) => angle[one as "&"]);
   const strong = (text: string) =>
     text.includes("*") || !text ? words(text) : `**${words(text)}**`;
@@ -77,11 +80,9 @@ function markdown(angle: Record<"&" | "<" | ">", string>): Dialect {
 export const MARKDOWN = markdown({ "&": "&amp;", "<": "&lt;", ">": "&gt;" });
 export const DISCORD = markdown({ "&": "&", "<": "\\<", ">": "\\>" });
 
-const slackWords = (text: string) =>
-  quiet(text)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+const slackSafe = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const slackWords = (text: string) => slackSafe(quiet(text));
 
 /**
  * Slack has no way to write a * that is one, so its messages go out with
@@ -92,6 +93,6 @@ export const SLACK: Dialect = {
   strong: slackWords,
   link: (label, url) =>
     url
-      ? `<${slackWords(addressFor(url))}|${slackWords(label)}>`
+      ? `<${slackSafe(addressFor(url))}|${slackWords(label)}>`
       : slackWords(label),
 };

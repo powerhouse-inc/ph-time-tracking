@@ -28,6 +28,7 @@ import {
   openRows,
   openSheets,
   peopleOf,
+  refOf,
   requireOpen,
   sheetTitle,
   somebodyCalled,
@@ -38,9 +39,9 @@ import {
 } from "./look.js";
 import {
   clockAt,
-  DAY,
   dayAfter,
   dayAt,
+  isDay,
   momentOf,
   mondayOf,
   withWeekday,
@@ -49,9 +50,6 @@ import {
 const MOST_ENTRIES = 100;
 const USUAL_ENTRIES = 30;
 const MOST_GROUPS = 50;
-
-/** Enough of an entry's id to find it again, and short enough for an AI to copy. */
-export const refOf = (id: string): string => id.slice(0, 8);
 
 const FILTERS = {
   person: {
@@ -75,7 +73,7 @@ const FILTERS = {
 function dayIn(args: Values, name: string): string | undefined {
   const day = textIn(args, name);
   if (!day) return undefined;
-  if (!DAY.test(day) || Number.isNaN(Date.parse(day)))
+  if (!isDay(day))
     throw new Refusal(`“${name}” has to be a day such as 2026-12-29.`);
   return day;
 }

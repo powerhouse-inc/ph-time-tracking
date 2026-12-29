@@ -90,3 +90,30 @@ it("says the same to other chats in two lines", () => {
     "Web shop · Aurora · Tue, Dec 29, 15:00–16:09 · design, late · Billable",
   );
 });
+
+it("lets people's words make no heading or list, and leaves the address of a link alone", () => {
+  const second = (name: string, host: string) => {
+    const project = { name, color: "#e57cd8" };
+    const given = { ...news, entry: { ...news.entry, project } };
+    return (sent(given, host, "/x").text ?? sent(given, host, "/x").content)
+      .split("\n")[1]
+      .split(" · ")[0] as string;
+  };
+  for (const host of ["chat.example", "discord.com"]) {
+    expect(second("# Relaunch", host)).toBe("\\# Relaunch");
+    expect(second("- Internal", host)).toBe("\\- Internal");
+    expect(second("1. Plan", host)).toBe("1\\. Plan");
+    for (const plain of ["#1 shop", "-5 degrees", "1.5 days", "2026"])
+      expect(second(plain, host)).toBe(plain);
+  }
+  expect(second("# Relaunch", "hooks.slack.com")).toBe("# Relaunch");
+  const { text } = JSON.parse(
+    bodyOf({ is: "news", news }, "1", {
+      form: "CHAT",
+      host: "hooks.slack.com",
+      path: "/services/x",
+      appUrl: "https://app.example/@team/time?a=1&b=2",
+    }),
+  );
+  expect(text).toContain("<https://app.example/@team/time?a=1&amp;b=2|");
+});

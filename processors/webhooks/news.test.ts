@@ -63,6 +63,22 @@ describe("news", () => {
       about({ kind: "ENTRY", entryId: "one", steps: ["added"], before: null }),
     ).toMatchObject({ event: "ENTRY_ADDED", timeZone: "UTC" });
   });
+
+  it("tells of a timer that kept nothing as discarded, also when its entry was deleted at once", () => {
+    const before = {
+      id: "gone",
+      description: "",
+      projectId: null,
+      start: "2026-12-29T14:00:00.000Z",
+      end: null,
+      billable: true,
+      tags: [],
+    };
+    for (const steps of [["discarded"], ["stopped", "deleted"]] as const)
+      expect(
+        about({ kind: "ENTRY", entryId: "gone", steps: [...steps], before }),
+      ).toMatchObject({ event: "TIMER_STOPPED", isDiscarded: true });
+  });
 });
 
 describe("changes to the setup", () => {

@@ -7,6 +7,8 @@ import {
   AuthorizationPolicy,
   type BaseSubgraph,
 } from "@powerhousedao/reactor-api";
+import type { PagedResults } from "@powerhousedao/reactor";
+import type { PHDocument } from "document-model";
 import { GraphQLError } from "graphql";
 import {
   Timesheet,
@@ -40,8 +42,8 @@ export interface Space {
   sheets: SheetHere[];
 }
 
-/** As many documents of a drive as one question reads. */
-const MOST_DOCUMENTS = 2000;
+/** As many documents of a drive as are read at once. */
+const PAGE = 2000;
 
 export const refusal = (message: string, code = "FORBIDDEN") =>
   new GraphQLError(message, { extensions: { code } });
@@ -58,10 +60,17 @@ export async function spaceIn(
     drive.fetchIdentifier,
     request,
   );
-  const { results } = await read.find({ parentId: driveId }, undefined, {
-    cursor: "",
-    limit: MOST_DOCUMENTS,
-  });
+  const results: PHDocument[] = [];
+  let cursor: string | undefined = "";
+  while (cursor !== undefined) {
+    const page: PagedResults<PHDocument> = await read.find(
+      { parentId: driveId },
+      undefined,
+      { cursor, limit: PAGE },
+    );
+    results.push(...page.results);
+    cursor = page.nextCursor || undefined;
+  }
   const setups = results.filter((document) =>
     TimetrackingWorkspace.utils.isDocumentOfType(document),
   );

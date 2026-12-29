@@ -21,6 +21,7 @@ import {
 import {
   lookAt,
   named,
+  refOf,
   requireOpen,
   sheetTitle,
   somebodyCalled,
@@ -33,9 +34,9 @@ import {
 import {
   CLOCK,
   clockAt,
-  DAY,
   dayAfter,
   dayAt,
+  isDay,
   momentOf,
   withWeekday,
 } from "./zone.js";
@@ -178,6 +179,9 @@ function detailsIn(args: Values, { look }: Whose, before?: Row) {
   if (description) {
     variables.description = description;
     show("Description", description, before && (before.description || "None"));
+  } else if (before && typeof args.description === "string") {
+    variables.description = "";
+    show("Description", "None", before.description || "None");
   }
   const name = textIn(args, "project");
   if (name) {
@@ -238,7 +242,7 @@ function spanIn(args: Values, zone: string, now: number, before?: Row) {
   };
   const day = textIn(args, "day") ?? (old && dayAt(old.start, zone));
   const from = clockIn(args, "from") ?? (old && clockAt(old.start, zone));
-  if (!day || !DAY.test(day) || Number.isNaN(Date.parse(day)) || !from)
+  if (!day || !isDay(day) || !from)
     throw new Refusal(
       "It needs a day such as 2026-12-29 and a start such as 09:00. Ask for what is missing.",
     );
@@ -254,16 +258,28 @@ function spanIn(args: Values, zone: string, now: number, before?: Row) {
   let end: number;
   if (seconds) end = start + seconds * 1000;
   else if (to) {
-    end = momentOf(day, to, zone);
-    if (end <= start) end = momentOf(dayAfter(day, 1), to, zone);
+    const endOn = (on: string) => {
+      const moment = momentOf(on, to, zone);
+      // To the second as well, unless it moves.
+      const isSameEnd =
+        old && whenTold(old.end, zone) === whenTold(moment, zone);
+      return isSameEnd ? old.end : moment;
+    };
+    end = endOn(day);
+    // Before the minute it starts in, it means the day after.
+    if (end < start - (start % 60_000)) end = endOn(dayAfter(day, 1));
   } else if (old)
     // A new start alone makes it longer or shorter; on a new day it moves.
-    end = args.day ? start + (old.end - old.start) : old.end;
+    end =
+      day === dayAt(old.start, zone) ? old.end : start + (old.end - old.start);
   else throw new Refusal("It needs an end or a duration. Ask for it.");
   if (end <= start) throw new Refusal("It would end before it starts.");
   if (end - start > MOST_SECONDS * 1000)
     throw new Refusal("An entry has at most 24 hours.");
-  if (start > now) throw new Refusal("That hasn’t happened yet.");
+  if (start > now || (end > now && end !== old?.end))
+    throw new Refusal(
+      `That hasn’t happened yet: it is ${whenTold(now, zone)} there.`,
+    );
   return { start, end };
 }
 
@@ -276,8 +292,11 @@ const lengthOf = ({ start, end }: { start: number; end: number }) =>
 /** The entry with this ref; of this person only. */
 function entryIn(args: Values, { rows, person }: Whose): Row {
   const ref = textIn(args, "entry") ?? "";
+  const exact = rows.filter((row) => refOf(row.id) === ref);
   const found =
-    ref.length >= 8 ? rows.filter((row) => row.id.startsWith(ref)) : [];
+    exact.length > 0 || ref.length < 8
+      ? exact
+      : rows.filter((row) => row.id.startsWith(ref));
   if (found.length === 1) return found[0]!;
   throw new Refusal(
     `${person.name} has no entry with that ref. Take it from time_entries.`,

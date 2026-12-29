@@ -1,9 +1,14 @@
 /** Days and clock times as a person in a time zone means them. */
 
-export const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const CLOCK = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
 const DAY_MS = 864e5;
+
+/** Whether it is a day such as 2026-12-29; 2026-02-30 isn't one. */
+export const isDay = (text: string): boolean => {
+  const at = /^\d{4}-\d{2}-\d{2}$/.test(text) ? Date.parse(text) : NaN;
+  return !Number.isNaN(at) && new Date(at).toISOString().startsWith(text);
+};
 
 /** The clock on the wall there, as if it were UTC. */
 function wallAt(moment: number, timeZone: string): number {
@@ -41,7 +46,10 @@ export function momentOf(day: string, clock: string, zone: string): number {
   const wall = Date.parse(`${day}T${clock.padStart(5, "0")}:00Z`);
   // The offset is looked up twice: the clocks may change in between.
   const near = wall - (wallAt(wall, zone) - wall);
-  return wall - (wallAt(near, zone) - near);
+  const moment = wall - (wallAt(near, zone) - near);
+  // A time that the clocks skip, such as midnight in Santiago in September: the
+  // later of the two, or a day would begin on the evening before.
+  return wallAt(moment, zone) === wall ? moment : Math.max(near, moment);
 }
 
 export const dayAfter = (day: string, by: number): string =>

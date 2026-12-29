@@ -88,7 +88,7 @@ export class Gatherer {
       const news =
         context.documentType === SHEET
           ? await sheetNews(trx, entry, state as TimesheetState, before)
-          : setupNews(entry, state as WorkspaceState);
+          : await setupNews(trx, entry, state as WorkspaceState);
       const isOld = this.now() - Date.parse(operation.timestampUtcMs) > OLD_MS;
       if (!news || isOld) return undefined;
       const { happened } = news;
@@ -270,9 +270,31 @@ async function sheetNews(
   };
 }
 
-function setupNews(
-  { operation }: OperationWithContext,
+async function setupNews(
+  trx: Db,
+  { context: { documentId }, operation }: OperationWithContext,
   workspace: WorkspaceState,
-): News | null {
-  return operation.error ? null : setupChange(operation.action, workspace);
+): Promise<News | null> {
+  const { action, error } = operation;
+  if (error) return null;
+  const news = setupChange(action, workspace);
+  const { id, status } = action.input as { id?: string; status?: string };
+  if (!news || !id || action.type !== "UPDATE_MEMBER" || status !== "ACTIVE")
+    return news;
+  // The app adds somebody as invited and makes them active at once: nobody
+  // came back.
+  const pending = await trx
+    .selectFrom("news")
+    .select(["id", "happened"])
+    .where("document_id", "=", documentId)
+    .execute();
+  const isNew = pending.some((row) => {
+    const event = JSON.parse(row.happened) as Happened;
+    return (
+      row.id.startsWith(`${documentId}:${id}:`) &&
+      event.kind === "SETUP" &&
+      event.did.startsWith("added")
+    );
+  });
+  return isNew ? null : news;
 }

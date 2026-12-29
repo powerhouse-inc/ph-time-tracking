@@ -128,3 +128,10 @@ it("never attributes a single profile to the wrong wallet", async () => {
     "different wallet",
   );
 });
+
+it("keeps the joiners that letters and emoji are written with, and no others", () => {
+  for (const name of ["علی\u200Cرضا", "👩\u200D💻 Ada", "👩🏽\u200D🚀"])
+    expect(profileName({ displayName: name })).toBe(name);
+  expect(profileName({ displayName: "\u200DAda\u200C \u200D" })).toBe("Ada");
+  expect(profileName({ displayName: "\u200D" })).toBeNull();
+});

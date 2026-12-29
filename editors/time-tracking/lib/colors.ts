@@ -23,9 +23,17 @@ export function nextColor(projects: readonly { color: string }[]): string {
   );
 }
 
-/** A colour for a name, the same every time. */
+/** A colour for a name, the same every time; as #rrggbb, which a PDF reads, too. */
 export function colorFor(name: string): string {
   let hue = 0;
   for (const letter of name) hue = (hue * 31 + letter.charCodeAt(0)) % 360;
-  return `hsl(${hue} 52% 45%)`;
+  // hsl(hue 52% 45%)
+  const part = (at: number) => {
+    const k = (at + hue / 30) % 12;
+    const light = 0.45 - 0.234 * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(light * 255)
+      .toString(16)
+      .padStart(2, "0");
+  };
+  return `#${part(0)}${part(8)}${part(4)}`;
 }

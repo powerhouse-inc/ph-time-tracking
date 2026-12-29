@@ -77,8 +77,10 @@ export function OptionList({
         onKeyDown={(event) => {
           if (event.key === "ArrowDown") move(Math.min(active + 1, count - 1));
           else if (event.key === "ArrowUp") move(Math.max(active - 1, 0));
-          else if (event.key === "Enter" && count > 0) pick(active);
-          else return;
+          else if (event.key === "Enter") {
+            // Also with nothing to pick: the form around it isn't meant.
+            if (count > 0) pick(active);
+          } else return;
           event.preventDefault();
         }}
       />

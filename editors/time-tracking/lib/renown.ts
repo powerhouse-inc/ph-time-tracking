@@ -21,10 +21,14 @@ export interface Profile {
 const ADDRESS_LIKE =
   /^0x(?:[0-9a-f]{40}|[0-9a-f]{2,}(?:\.{2,}|…)[0-9a-f]{2,})$/i;
 
+/** What shows nothing; but between letters or emoji a joiner changes how they look. */
+const HIDDEN =
+  /(?!(?<=[\p{L}\p{M}\p{Emoji}\uFE0F])[\u200C\u200D](?=[\p{L}\p{Emoji}]))\p{C}/gu;
+
 export function tidy(raw: string | null | undefined) {
   const name = (raw ?? "")
     .replace(/\s+/g, " ")
-    .replace(/\p{C}/gu, "")
+    .replace(HIDDEN, "")
     .trim()
     .replace(/\s*\((?:[0-9a-f]{2}){2,20}\)$/i, "")
     .slice(0, 64)

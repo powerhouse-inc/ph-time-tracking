@@ -70,7 +70,10 @@ function* records(text: string) {
 const DAY = 86400000;
 const unguard = (text: string) => text.replace(/^'(?=[=+@-])/, "");
 
-/** Try both offsets around a clock change. A skipped time has no match. */
+/**
+ * The moments a time can be, the earlier first: none for one that a clock change
+ * skips, and two for one that it repeats.
+ */
 function clockIn(zone: string) {
   const format = new Intl.DateTimeFormat("en", {
     timeZone: zone,
@@ -89,23 +92,24 @@ function clockIn(zone: string) {
     if (!offsets.has(day)) offsets.set(day, offset(day));
     return offsets.get(day)!;
   };
-  return (day: number, time: string) => {
+  return (day: number, time: string): number[] => {
     const match = /^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?\s*(am|pm)?$/i.exec(time);
-    if (!match) return NaN;
+    if (!match) return [];
     let hour = Number(match[1]);
     if (match[4]) {
-      if (hour < 1 || hour > 12) return NaN;
+      if (hour < 1 || hour > 12) return [];
       hour = (hour % 12) + (match[4].toLowerCase() === "pm" ? 12 : 0);
     }
-    if (hour > 23) return NaN;
+    if (hour > 23) return [];
     const wall =
       day +
       (hour * 3600 + Number(match[2]) * 60 + Number(match[3] || 0)) * 1000;
     const before = on(day - DAY);
     const after = on(day + 2 * DAY);
-    if (before === after || offset(wall - before) === before)
-      return wall - before;
-    return offset(wall - after) === after ? wall - after : NaN;
+    return [...new Set([before, after])]
+      .filter((one) => before === after || offset(wall - one) === one)
+      .map((one) => wall - one)
+      .sort((a, b) => a - b);
   };
 }
 
@@ -218,23 +222,32 @@ export function readToggl(
     const at = (which: string) => {
       const date = get(which + " date").trim();
       const day = days.get(date);
-      if (day === undefined || !Number.isFinite(day)) return NaN;
-      return clock?.(day, get(which + " time").trim()) ?? NaN;
+      if (day === undefined || !Number.isFinite(day)) return [];
+      return clock?.(day, get(which + " time").trim()) ?? [];
     };
-    const start = at("start");
-    if (!Number.isFinite(start)) {
+    const starts = at("start");
+    let start = starts[0];
+    if (start === undefined) {
       problem("Check the start date and time in this time zone.");
       continue;
     }
     let end: number;
+    const seconds = parseDuration(get("duration"));
     if (get("end date").trim() && get("end time").trim()) {
-      end = at("end");
-      if (!Number.isFinite(end)) {
+      const ends = at("end");
+      if (ends[0] === undefined) {
         problem("Check the end date and time in this time zone.");
         continue;
       }
+      // In the hour that comes twice, the duration tells which one is meant.
+      const [fitting] = starts.flatMap((from) =>
+        ends
+          .filter((to) => to - from === (seconds ?? NaN) * 1000)
+          .map((to) => ({ from, to })),
+      );
+      start = fitting?.from ?? start;
+      end = fitting?.to ?? ends[0];
     } else {
-      const seconds = parseDuration(get("duration"));
       if (
         seconds === null ||
         !Number.isFinite(new Date(start + seconds * 1000).getTime())

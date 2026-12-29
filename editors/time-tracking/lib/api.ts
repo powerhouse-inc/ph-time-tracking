@@ -254,8 +254,14 @@ export interface ImportResult {
   clients: number;
   projects: number;
   entries: number;
-  batches: { sheetId: string; ids: string[] }[];
+  batches: Batch[];
+  /** Sent, but no answer came: these entries may be there or not. */
+  unsure?: Batch;
   error?: string;
+}
+interface Batch {
+  sheetId: string;
+  ids: string[];
 }
 
 /** Keep the confirmed batches for both a retry and Undo. */
@@ -269,6 +275,7 @@ export async function importTime(
     projects: previous?.projects ?? 0,
     entries: previous?.entries ?? 0,
     batches: [...(previous?.batches ?? [])],
+    unsure: previous?.unsure,
   };
   try {
     const drive = connection();
@@ -321,15 +328,15 @@ export async function importTime(
           .map(({ entry }) => ({ ...entry, tags: [...entry.tags] }));
         await turn(async () => {
           sheetId ??= await sheetOf(items[0].owner);
+          const batch = { sheetId, ids: entries.map(({ id }) => id) };
+          result.unsure = batch;
           const missing = entries.filter(({ id }) => !saved.has(id));
           if (missing.length)
             await drive.write(sheetId, [
               sheet.addEntries({ entries: missing }),
             ]);
-          result.batches.push({
-            sheetId,
-            ids: entries.map((entry) => entry.id),
-          });
+          result.batches.push(batch);
+          result.unsure = undefined;
         });
         result.entries += entries.length;
         progress({ ...result });
@@ -348,7 +355,8 @@ export async function undoImport(
 ) {
   const drive = connection();
   let removed = 0;
-  for (const { sheetId, ids } of result.batches) {
+  const { batches, unsure } = result;
+  for (const { sheetId, ids } of unsure ? [...batches, unsure] : batches) {
     await inTurn(async () => {
       if (connection() !== drive) throw new Error("The space changed.");
       await drive.write(sheetId, [sheet.deleteEntries({ ids })]);

@@ -307,3 +307,50 @@ it("finds the existing project even when two clients have the same name", () => 
     duplicates: 1,
   });
 });
+
+it("knows an entry by its project first when a like one has another", () => {
+  // As the sheet has it, and the same time on another project, in either order.
+  const other = { ...row, project: "Garden", client: "" };
+  for (const rows of [
+    [row, other],
+    [other, row],
+  ]) {
+    const { entries, duplicates } = planImport(
+      rows,
+      workspace,
+      [sheet],
+      who,
+      "id",
+    );
+    expect(duplicates).toBe(1);
+    expect(entries.map(({ project }) => project)).toEqual(["Garden"]);
+  }
+});
+
+it("takes back a batch whose answer was lost, and doesn't count it as added", async () => {
+  let doc = Timesheet.reducer(
+    Timesheet.utils.createDocument(),
+    Timesheet.actions.setOwner({ ownerAddress: "0xa" }),
+  );
+  const close = connect({
+    documents: () => Promise.resolve([doc]),
+    held: () => [doc],
+    create: () => Promise.reject(new Error("Unexpected sheet")),
+    write: (_, actions) => {
+      for (const action of actions) doc = Timesheet.reducer(doc, action);
+      return actions[0].type === "ADD_ENTRIES"
+        ? Promise.reject(new Error("Lost reply"))
+        : Promise.resolve();
+    },
+  });
+  try {
+    const stopped = await importTime(plan([row]), () => {});
+    expect(doc.state.global.entries).toHaveLength(1);
+    expect(stopped).toMatchObject({ entries: 0, batches: [] });
+    expect(stopped.unsure?.ids).toHaveLength(1);
+    await undoImport(stopped, () => {});
+    expect(doc.state.global.entries).toEqual([]);
+  } finally {
+    close();
+  }
+});

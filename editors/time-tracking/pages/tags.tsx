@@ -8,12 +8,19 @@ import {
   PageHeader,
   SearchField,
 } from "../components/ui.js";
-import { sumOf, type Row } from "../lib/report.js";
-import { useLogOf, useMayChangeAll, useRights, useRows } from "../lib/space.js";
+import { sumOf } from "../lib/report.js";
+import {
+  useLogOf,
+  useMayChangeAll,
+  useReadable,
+  useRights,
+  useRows,
+} from "../lib/space.js";
 import { formatDuration } from "../lib/time.js";
 
 export default function TagsPage() {
   const rows = useRows();
+  const sheets = useReadable();
   const logOf = useLogOf();
   const { manages } = useRights();
   const editable = useMayChangeAll();
@@ -26,10 +33,14 @@ export default function TagsPage() {
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [rows]);
 
-  const retag = async (own: readonly Row[], from: string, to?: string) => {
-    const sheets = new Map(own.map((row) => [row.sheetId, row]));
-    for (const { sheetId, owner, person } of sheets.values())
-      await logOf({ address: owner, name: person }, sheetId)?.retag(from, to);
+  const retag = async (from: string, to?: string) => {
+    for (const { id, ownerAddress, entries, running } of sheets)
+      // A timer that runs has tags, too, and no row yet.
+      if ([...entries, running].some((one) => one?.tags.includes(from)))
+        await logOf(
+          { address: ownerAddress?.toLowerCase() ?? "", name: "" },
+          id,
+        )?.retag(from, to);
   };
   const doomed = tags.find((tag) => tag.name === removing);
 
@@ -72,7 +83,7 @@ export default function TagsPage() {
                           label={`Name of ${name}`}
                           value={name}
                           required
-                          onSave={(to) => retag(own, name, to)}
+                          onSave={(to) => retag(name, to)}
                         />
                       ) : (
                         name
@@ -105,7 +116,7 @@ export default function TagsPage() {
         <Confirm
           title={`Delete the tag “${doomed.name}”?`}
           action="Delete"
-          onConfirm={() => void retag(doomed.rows, doomed.name)}
+          onConfirm={() => void retag(doomed.name)}
           onClose={() => setRemoving(undefined)}
         >
           It is taken off{" "}

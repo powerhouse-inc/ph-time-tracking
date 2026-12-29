@@ -180,3 +180,28 @@ it("asks about conflicting formats only for dates that can mean two days", () =>
     ),
   ).toEqual(["2025-12-31", "2025-12-30", "2025-01-02"]);
 });
+
+it("tells by the duration which of the two like hours in autumn is meant", () => {
+  const timesOf = (...cells: string[]) =>
+    readToggl(
+      [
+        file(
+          "Start date,Start time,End date,End time,Duration\n" +
+            cells.join(","),
+        ),
+      ],
+      "Europe/Berlin",
+    ).rows.map(({ start, end }) => [start.slice(11, 16), end.slice(11, 16)]);
+  const day = "2025-10-26";
+  expect(timesOf(day, "01:30", day, "02:30", "02:00:00")).toEqual([
+    ["23:30", "01:30"],
+  ]);
+  expect(timesOf(day, "01:30", day, "02:30", "01:00:00")).toEqual([
+    ["23:30", "00:30"],
+  ]);
+  expect(timesOf(day, "02:30", day, "03:30", "01:00:00")).toEqual([
+    ["01:30", "02:30"],
+  ]);
+  // Without one that fits, the first is as good a guess as before.
+  expect(timesOf(day, "01:30", day, "02:30", "")).toEqual([["23:30", "00:30"]]);
+});

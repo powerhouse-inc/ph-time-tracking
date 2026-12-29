@@ -110,7 +110,12 @@ export function dragged(
       end: new Date(start.getTime() + length).toISOString(),
     };
   }
-  const least = 15 * 60_000;
+  // One that is shorter already stays as short: a pull never makes it longer
+  // the other way.
+  const least = Math.min(
+    15 * 60_000,
+    new Date(span.end).getTime() - new Date(span.start).getTime(),
+  );
   if (grip === "start") {
     const latest = new Date(span.end).getTime() - least;
     const start = Math.min(shift(span.start).getTime(), latest);

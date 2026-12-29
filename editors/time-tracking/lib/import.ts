@@ -54,6 +54,12 @@ const entryKey = (
   { start, end, description }: Pick<TimeEntry, "start" | "end" | "description">,
 ) => JSON.stringify([address, Date.parse(start), Date.parse(end), description]);
 
+interface HeldProject {
+  name: string;
+  /** With its client. */
+  full: string;
+}
+
 /** The id of this selection gives each new record a stable id through retries. */
 export function planImport(
   rows: readonly TogglRow[],
@@ -93,22 +99,54 @@ export function planImport(
     used: workspace.projects.filter((p) => p.color === color).length,
   }));
   const tags = new Map<string, string>();
-  /** How many entries there are of each kind: every one stands for one row. */
-  const held = new Map<string, number>();
+  /** The projects of the entries of each kind: every one stands for one row. */
+  const held = new Map<string, HeldProject[]>();
   const seen = new Set<string>();
+  const projectOf = new Map(workspace.projects.map((p) => [p.id, p]));
   for (const sheet of sheets) {
     const address = sheet.ownerAddress?.toLowerCase() ?? "";
     for (const entry of sheet.entries) {
       const identity = entryKey(address, entry);
-      held.set(identity, (held.get(identity) ?? 0) + 1);
+      const project = projectOf.get(entry.projectId ?? "");
+      const name = project?.name ?? "";
+      const client = clientNames.get(project?.clientId ?? "") ?? "";
+      const like = held.get(identity) ?? [];
+      like.push({ name: key(name), full: projectKey(name, client) });
+      held.set(identity, like);
       for (const tag of entry.tags) tags.set(key(tag), tag);
     }
     for (const tag of sheet.running?.tags ?? []) tags.set(key(tag), tag);
   }
+  const ownerOf = (row: TogglRow) =>
+    team.get(assignments.get(personKey(row))?.toLowerCase() ?? "");
+  /** Takes an entry that is like this row, if there is one left. */
+  const take = (
+    row: TogglRow,
+    owner: Person,
+    isMeant: (one: HeldProject) => boolean = () => true,
+  ) => {
+    const left = held.get(entryKey(owner.address, row)) ?? [];
+    const at = left.findIndex(isMeant);
+    if (at >= 0) left.splice(at, 1);
+    return at >= 0;
+  };
+  // Rows whose project is still the same come first, or a like row of another
+  // project would take their entry.
+  const known = new Set<TogglRow>();
+  for (const row of rows) {
+    const owner = ownerOf(row);
+    if (!owner) continue;
+    const full = projectKey(row.project, row.client);
+    const id = entryKey(owner.address, row) + full;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const isSame = (one: HeldProject) =>
+      row.client.trim() ? one.full === full : one.name === key(row.project);
+    if (take(row, owner, isSame)) known.add(row);
+  }
+  seen.clear();
   for (const [i, row] of rows.entries()) {
-    const owner = team.get(
-      assignments.get(personKey(row))?.toLowerCase() ?? "",
-    );
+    const owner = ownerOf(row);
     if (!owner) {
       plan.omitted++;
       continue;
@@ -120,9 +158,7 @@ export function planImport(
     const identity = entryKey(owner.address, row);
     const repeated = seen.has(identity + projectName);
     seen.add(identity + projectName);
-    const left = held.get(identity) ?? 0;
-    if (repeated || left > 0) {
-      if (!repeated) held.set(identity, left - 1);
+    if (repeated || known.has(row) || take(row, owner)) {
       plan.duplicates++;
       continue;
     }

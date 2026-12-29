@@ -7,7 +7,7 @@ import {
   type Row,
   type Sum,
 } from "../../editors/time-tracking/lib/report.js";
-import type { Space } from "./space.js";
+import { refusal, type Space } from "./space.js";
 
 /** ISO-8601 week label (UTC), e.g. "2026-W24". */
 export function isoWeek(iso: string): string {
@@ -33,13 +33,26 @@ export interface Asked {
   to?: string | null;
 }
 
+function momentIn(asked: Asked, name: "from" | "to", open: number): number {
+  const text = asked[name];
+  if (!text) return open;
+  const moment = Date.parse(text);
+  if (Number.isNaN(moment))
+    throw refusal(
+      `“${name}” has to be a day or a time such as 2026-12-29T00:00:00Z.`,
+      "BAD_USER_INPUT",
+    );
+  return moment;
+}
+
 /** Entries that start in the range, oldest first. */
 export function rowsIn(
   { sheets, workspace }: Pick<Space, "sheets" | "workspace">,
-  { ownerAddress, from, to }: Asked = {},
+  range: Asked = {},
 ): Row[] {
-  const first = from ? Date.parse(from) : -Infinity;
-  const end = to ? Date.parse(to) : Infinity;
+  const { ownerAddress } = range;
+  const first = momentIn(range, "from", -Infinity);
+  const end = momentIn(range, "to", Infinity);
   const asked = sheets.filter(
     ({ state }) =>
       !ownerAddress || sameAddress(state.ownerAddress, ownerAddress),

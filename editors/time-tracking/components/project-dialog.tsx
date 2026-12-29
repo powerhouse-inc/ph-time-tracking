@@ -36,9 +36,13 @@ export function ProjectDialog({
   const change = (patch: Partial<ProjectValues>) =>
     setValues((v) => ({ ...v, ...patch }));
   const name = values.name.trim();
-  const taken = projects.some(
-    (p) => p.id !== project?.id && p.name.toLowerCase() === name.toLowerCase(),
-  );
+  const isAt = (p: Pick<Project, "name" | "clientId">) =>
+    p.name.toLowerCase() === name.toLowerCase() &&
+    (p.clientId ?? null) === (values.clientId ?? null);
+  // Two clients may each have a “Website”, and what is there already may stay.
+  const taken =
+    !(project && isAt(project)) &&
+    projects.some((p) => p.id !== project?.id && isAt(p));
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -78,7 +82,9 @@ export function ProjectDialog({
           />
           {taken && (
             <span className="text-tt-bad">
-              There is a project with this name already.
+              {values.clientId
+                ? "This client has a project with this name already."
+                : "There is a project with this name already."}
             </span>
           )}
         </label>

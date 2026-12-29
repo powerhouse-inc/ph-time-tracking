@@ -214,4 +214,11 @@ export function textIn(args: Values, name: string): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
+/**
+ * Enough of an entry's id to find it again, and short enough for an AI to copy.
+ * All entries of one import begin alike and end in a number.
+ */
+export const refOf = (id: string): string =>
+  id.slice(0, 8) + (/-e\d+$/.exec(id)?.[0] ?? "");
+
 export const sheetTitle = (name: string): string => `Timesheet of ${name}`;

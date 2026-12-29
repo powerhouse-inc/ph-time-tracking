@@ -59,11 +59,15 @@ export default function ImportPage() {
     try {
       await undoImport(result, (removed) =>
         setStage({
-          status: `Removed ${number(removed)} of ${countOf(result.entries)}`,
+          status: `Removed ${number(removed)} of ${countOf(result.entries + (result.unsure?.ids.length ?? 0))}`,
         }),
       );
       reset();
-      toast(`Took back ${countOf(result.entries)}`);
+      toast(
+        result.unsure
+          ? "Took back all entries of this import"
+          : `Took back ${countOf(result.entries)}`,
+      );
     } catch (error) {
       setStage({
         plan,
@@ -92,6 +96,7 @@ export default function ImportPage() {
     );
   else {
     const { plan, result, undoError } = stage;
+    const canUndo = result.entries > 0 || !!result.unsure;
     content = (
       <div className="tt-card flex flex-col gap-3 p-5">
         {result.error ? (
@@ -101,6 +106,8 @@ export default function ImportPage() {
             <p>
               Added {countOf(result.entries)}, {some(result.clients, "client")}{" "}
               and {some(result.projects, "project")}.
+              {result.unsure &&
+                ` No answer came for the next ${countOf(result.unsure.ids.length)}: they may be here, too.`}
             </p>
           </>
         ) : (
@@ -126,7 +133,7 @@ export default function ImportPage() {
               Try again
             </button>
           )}
-          {result.entries > 0 && (
+          {canUndo && (
             <button
               type="button"
               className="tt-btn-ghost"
@@ -140,7 +147,7 @@ export default function ImportPage() {
             Import more
           </button>
         </div>
-        {result.entries > 0 && (
+        {canUndo && (
           <p className="text-xs text-tt-muted">
             Undo removes these entries only. Clients and projects stay.
           </p>

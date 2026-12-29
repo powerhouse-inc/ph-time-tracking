@@ -1,5 +1,5 @@
 import type { TimeEntry } from "document-models/timesheet";
-import { useState, type SubmitEvent } from "react";
+import { useRef, useState, type SubmitEvent } from "react";
 import type { Details, TimeLog } from "../lib/api.js";
 import { clockOf, fromFields } from "../lib/calendar/time.js";
 import { changed, isEmpty } from "../lib/changed.js";
@@ -61,6 +61,7 @@ export function EntryDialog({
   const [day, setDay] = useState(localDayKey(exact.start));
   const [startClock, setStartClock] = useState(clockOf(exact.start));
   const [endClock, setEndClock] = useState(clockOf(exact.end));
+  const lengthField = useRef<HTMLInputElement>(null);
   const [busy, run] = useBusy();
   const change = (patch: Partial<Details>) =>
     setWhat((w) => ({ ...w, ...patch }));
@@ -92,16 +93,29 @@ export function EntryDialog({
         end: addDays(end, days),
       }));
   };
-  const lastFor = (typed: number) => {
-    if (!start) return;
-    const end = new Date(+start + typed * 1000);
-    setExact({ start, end });
-    setEndClock(clockOf(end));
+  /**
+   * The end by the duration that is typed; undefined when that says nothing
+   * new. One that can't be read is written back as it was.
+   */
+  const endTyped = (field: HTMLInputElement) => {
+    const typed = parseDuration(field.value);
+    if (start && typed && typed !== seconds && typed < 86_400)
+      return new Date(+start + typed * 1000);
+    field.value = formatDuration(seconds);
+    return undefined;
   };
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    if (busy || !times || seconds === 0) return;
+    if (busy || !start || !times || seconds === 0) return;
+    // After Enter in the duration, the field was not left yet.
+    const field = lengthField.current!;
+    const typed = field.value;
+    const end = endTyped(field);
+    // What can't be read is written back, and nothing is saved before it is seen.
+    if (!end && typed !== field.value && parseDuration(typed) !== seconds)
+      return;
+    const span = end ? { ...times, end: end.toISOString() } : times;
     const { description, projectId, billable, tags } = what;
     const values = {
       description: description.trim(),
@@ -110,9 +124,9 @@ export function EntryDialog({
       tags,
     };
     run(async () => {
-      if (!entry) await log.add(values, times);
+      if (!entry) await log.add(values, span);
       else {
-        const patch = changed(entry, { ...values, ...times });
+        const patch = changed(entry, { ...values, ...span });
         if (!isEmpty(patch)) await log.update([entry.id], patch);
       }
       onSaved?.();
@@ -159,14 +173,15 @@ export function EntryDialog({
             <input
               // Written anew when the times change it.
               key={seconds}
+              ref={lengthField}
               className="tt-input tabular-nums"
               defaultValue={formatDuration(seconds)}
               title="For example 1:30, 1.5 or 90m"
               onBlur={(e) => {
-                const typed = parseDuration(e.target.value);
-                if (typed && typed !== seconds && typed < 86_400)
-                  lastFor(typed);
-                else e.target.value = formatDuration(seconds);
+                const end = endTyped(e.target);
+                if (!start || !end) return;
+                setExact({ start, end });
+                setEndClock(clockOf(end));
               }}
             />
           </label>

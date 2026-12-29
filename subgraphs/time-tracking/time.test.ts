@@ -133,3 +133,8 @@ it("adds up by day, project, client and person", () => {
     },
   ]);
 });
+
+it("refuses a range that can't be read, instead of answering with nothing", () => {
+  for (const asked of [{ from: "yesterday" }, { to: "2026-13-40" }])
+    expect(() => rowsOf([], asked)).toThrow("has to be a day or a time");
+});

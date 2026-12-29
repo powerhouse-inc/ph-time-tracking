@@ -69,6 +69,13 @@ describe("a drag", () => {
     expect(dragged(span, "end", 0, 45).end).toBe(at(10, 10, 45));
     expect(dragged(span, "end", 0, -300).end).toBe(at(10, 9, 15));
     expect(dragged(span, "start", 0, 300).start).toBe(at(10, 9, 45));
+    // One that is shorter than a pull leaves it stays as short.
+    const short = { start: at(10, 9), end: at(10, 9, 5) };
+    for (const grip of ["start", "end"] as const)
+      expect(dragged(short, grip, 0, 0)).toEqual(short);
+    expect(dragged(short, "end", 0, -15)).toEqual(short);
+    expect(dragged(short, "start", 0, 15)).toEqual(short);
+    expect(dragged(short, "end", 0, 15).end).toBe(at(10, 9, 20));
   });
 });
 
