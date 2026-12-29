@@ -20,12 +20,16 @@
     {
       "id": "ph-time-tracking",
       "name": "Time Tracking",
-      "documentTypes": [
-        "powerhouse/document-drive"
-      ]
+      "documentTypes": ["powerhouse/document-drive"]
     }
   ],
   "editors": [],
+  "processors": [
+    {
+      "id": "webhooks",
+      "name": "Webhooks"
+    }
+  ],
   "subgraphs": [
     {
       "id": "time-tracking",
@@ -33,5 +37,5 @@
       "documentTypes": []
     }
   ],
-  "processors": []
+  "config": []
 }

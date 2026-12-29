@@ -22,7 +22,7 @@ const entry = (over: Partial<Entry>): Entry => ({
 });
 const sheet = (ownerAddress: string, entries: Entry[]): Sheets[number] => ({
   id: ownerAddress,
-  state: { ownerAddress, entries, running: null },
+  state: { ownerAddress, timeZone: null, entries, running: null },
 });
 const workspace: Parameters<typeof timeEntries>[1] = {
   projects: [

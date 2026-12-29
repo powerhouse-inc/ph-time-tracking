@@ -33,6 +33,7 @@ describe("a timesheet", () => {
     expect(utils.isDocumentOfType(document)).toBe(true);
     expect(document.state.global).toEqual({
       ownerAddress: null,
+      timeZone: null,
       entries: [],
       running: null,
     });
@@ -42,6 +43,12 @@ describe("a timesheet", () => {
     expect(after(actions.setOwner({ ownerAddress: "0xabc" }))).toMatchObject({
       ownerAddress: "0xabc",
     });
+  });
+
+  it("knows where that person works", () => {
+    expect(
+      after(actions.setTimeZone({ timeZone: "Europe/Berlin" })),
+    ).toMatchObject({ timeZone: "Europe/Berlin" });
   });
 });
 

@@ -64,6 +64,7 @@ const rows = rowsOf(
     {
       id: "s1",
       ownerAddress: "0xaaaa",
+      timeZone: null,
       running: null,
       entries: [
         entry("1", 8, 2),
@@ -73,6 +74,7 @@ const rows = rowsOf(
     {
       id: "s2",
       ownerAddress: "0x1234567890abcdef",
+      timeZone: null,
       running: null,
       entries: [entry("3", 15, 3, { projectId: null })],
     },

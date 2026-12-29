@@ -30,6 +30,8 @@ export const RunningEntry = ph.object("RunningEntry", {
 export const TimesheetState = ph.object("TimesheetState", {
   fields: {
     ownerAddress: ph.String(),
+    /** Where the person works, such as "Europe/Berlin": what a clock time means to them. */
+    timeZone: ph.String(),
     entries: ph.list(ph.ref(TimeEntry, { required: true }), { required: true }),
     running: ph.ref(RunningEntry),
   },
@@ -37,6 +39,10 @@ export const TimesheetState = ph.object("TimesheetState", {
 
 export const SetOwnerInput = ph.input("SetOwnerInput", {
   fields: { ownerAddress: ph.String({ required: true }) },
+});
+
+export const SetTimeZoneInput = ph.input("SetTimeZoneInput", {
+  fields: { timeZone: ph.String({ required: true }) },
 });
 
 export const StartTimerInput = ph.input("StartTimerInput", {
@@ -109,6 +115,7 @@ export const timesheetModel = defineDocumentModel({
       schema: TimesheetState,
       initialValue: {
         ownerAddress: null,
+        timeZone: null,
         entries: [],
         running: null,
       },

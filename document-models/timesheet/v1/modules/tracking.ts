@@ -6,6 +6,7 @@ import {
   DeleteEntryInput,
   DiscardTimerInput,
   SetOwnerInput,
+  SetTimeZoneInput,
   StartTimerInput,
   StopTimerInput,
   timesheetModel,
@@ -53,6 +54,12 @@ export const timesheetTracking = timesheetModel.module("tracking", {
       input: SetOwnerInput,
       reduce(state, input) {
         state.ownerAddress = input.ownerAddress;
+      },
+    }),
+    setTimeZone: scopes.global({
+      input: SetTimeZoneInput,
+      reduce(state, input) {
+        state.timeZone = input.timeZone;
       },
     }),
     startTimer: scopes.global({
