@@ -171,5 +171,9 @@
     "keccak",
     "protobufjs",
     "utf-8-validate"
-  ]
+  ],
+  "dependencies": {
+    "@powerhousedao/invoice": "2.0.19",
+    "@powerhousedao/knowledge-note": "1.0.73"
+  }
 }

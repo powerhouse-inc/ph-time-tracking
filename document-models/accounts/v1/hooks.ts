@@ -1,7 +1,3 @@
-/**
- * WARNING: DO NOT EDIT
- * This file is auto-generated and updated by codegen
- */
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
 import {
   useDocumentById,
@@ -9,14 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type {
-  AccountsAction,
-  AccountsDocument,
-} from "document-models/accounts/v1";
-import {
-  assertIsAccountsDocument,
-  isAccountsDocument,
-} from "./gen/document-schema.js";
+import type { AccountsAction, AccountsDocument } from "./names.js";
+import { assertIsAccountsDocument, isAccountsDocument } from "./names.js";
 
 /** Hook to get a Accounts document by its id */
 export function useAccountsDocumentById(

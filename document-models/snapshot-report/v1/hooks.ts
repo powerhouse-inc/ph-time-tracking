@@ -1,7 +1,3 @@
-/**
- * WARNING: DO NOT EDIT
- * This file is auto-generated and updated by codegen
- */
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
 import {
   useDocumentById,
@@ -9,14 +5,11 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type {
-  SnapshotReportAction,
-  SnapshotReportDocument,
-} from "document-models/snapshot-report/v1";
+import type { SnapshotReportAction, SnapshotReportDocument } from "./names.js";
 import {
   assertIsSnapshotReportDocument,
   isSnapshotReportDocument,
-} from "./gen/document-schema.js";
+} from "./names.js";
 
 /** Hook to get a SnapshotReport document by its id */
 export function useSnapshotReportDocumentById(

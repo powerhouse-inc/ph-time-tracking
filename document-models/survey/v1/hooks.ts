@@ -1,7 +1,3 @@
-/**
- * WARNING: DO NOT EDIT
- * This file is auto-generated and updated by codegen
- */
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
 import {
   useDocumentById,
@@ -9,11 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type { SurveyAction, SurveyDocument } from "document-models/survey/v1";
-import {
-  assertIsSurveyDocument,
-  isSurveyDocument,
-} from "./gen/document-schema.js";
+import type { SurveyAction, SurveyDocument } from "./names.js";
+import { assertIsSurveyDocument, isSurveyDocument } from "./names.js";
 
 /** Hook to get a Survey document by its id */
 export function useSurveyDocumentById(

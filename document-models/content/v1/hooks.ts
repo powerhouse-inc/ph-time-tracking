@@ -1,7 +1,3 @@
-/**
- * WARNING: DO NOT EDIT
- * This file is auto-generated and updated by codegen
- */
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
 import {
   useDocumentById,
@@ -9,14 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type {
-  ContentAction,
-  ContentDocument,
-} from "document-models/content/v1";
-import {
-  assertIsContentDocument,
-  isContentDocument,
-} from "./gen/document-schema.js";
+import type { ContentAction, ContentDocument } from "./names.js";
+import { assertIsContentDocument, isContentDocument } from "./names.js";
 
 /** Hook to get a Content document by its id */
 export function useContentDocumentById(

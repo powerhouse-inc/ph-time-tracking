@@ -1,7 +1,3 @@
-/**
- * WARNING: DO NOT EDIT
- * This file is auto-generated and updated by codegen
- */
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
 import {
   useDocumentById,
@@ -9,14 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type {
-  LeadFunnelAction,
-  LeadFunnelDocument,
-} from "document-models/lead-funnel/v1";
-import {
-  assertIsLeadFunnelDocument,
-  isLeadFunnelDocument,
-} from "./gen/document-schema.js";
+import type { LeadFunnelAction, LeadFunnelDocument } from "./names.js";
+import { assertIsLeadFunnelDocument, isLeadFunnelDocument } from "./names.js";
 
 /** Hook to get a LeadFunnel document by its id */
 export function useLeadFunnelDocumentById(

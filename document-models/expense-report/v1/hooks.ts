@@ -1,7 +1,3 @@
-/**
- * WARNING: DO NOT EDIT
- * This file is auto-generated and updated by codegen
- */
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
 import {
   useDocumentById,
@@ -9,14 +5,11 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type {
-  ExpenseReportAction,
-  ExpenseReportDocument,
-} from "document-models/expense-report/v1";
+import type { ExpenseReportAction, ExpenseReportDocument } from "./names.js";
 import {
   assertIsExpenseReportDocument,
   isExpenseReportDocument,
-} from "./gen/document-schema.js";
+} from "./names.js";
 
 /** Hook to get a ExpenseReport document by its id */
 export function useExpenseReportDocumentById(

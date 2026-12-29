@@ -1,116 +1,114 @@
-import type { DocumentNode } from "graphql";
-import { gql } from "graphql-tag";
+/**
+ * The types of the timetracking-read subgraph, as `ph` descriptors.
+ */
+import { ph } from "document-model";
 
-export const schema: DocumentNode = gql`
-  type TimetrackingEntry {
-    entryId: ID!
-    timesheetId: ID!
-    ownerAddress: String
-    entryLocalId: ID!
-    description: String!
-    projectId: ID
-    projectName: String
-    projectColor: String
-    clientId: ID
-    clientName: String
-    startTime: String!
-    endTime: String!
-    durationSeconds: Int!
-    billable: Boolean!
-    tags: [String!]!
-    day: String!
-    week: String!
-    month: String!
-    year: Int!
-  }
+export const TimetrackingEntry = ph.object("TimetrackingEntry", {
+  fields: {
+    entryId: ph.ID({ required: true }),
+    timesheetId: ph.ID({ required: true }),
+    ownerAddress: ph.String(),
+    entryLocalId: ph.ID({ required: true }),
+    description: ph.String({ required: true }),
+    projectId: ph.ID(),
+    projectName: ph.String(),
+    projectColor: ph.String(),
+    clientId: ph.ID(),
+    clientName: ph.String(),
+    startTime: ph.String({ required: true }),
+    endTime: ph.String({ required: true }),
+    durationSeconds: ph.Int({ required: true }),
+    billable: ph.Boolean({ required: true }),
+    tags: ph.list(ph.String({ required: true }), { required: true }),
+    day: ph.String({ required: true }),
+    week: ph.String({ required: true }),
+    month: ph.String({ required: true }),
+    year: ph.Int({ required: true }),
+  },
+});
 
-  type TimetrackingDaySummary {
-    day: String!
-    durationSeconds: Int!
-    billableSeconds: Int!
-  }
+export const TimetrackingDaySummary = ph.object("TimetrackingDaySummary", {
+  fields: {
+    day: ph.String({ required: true }),
+    durationSeconds: ph.Int({ required: true }),
+    billableSeconds: ph.Int({ required: true }),
+  },
+});
 
-  type TimetrackingProjectSummary {
-    projectId: ID
-    projectName: String
-    color: String
-    durationSeconds: Int!
-    billableSeconds: Int!
-  }
+export const TimetrackingProjectSummary = ph.object(
+  "TimetrackingProjectSummary",
+  {
+    fields: {
+      projectId: ph.ID(),
+      projectName: ph.String(),
+      color: ph.String(),
+      durationSeconds: ph.Int({ required: true }),
+      billableSeconds: ph.Int({ required: true }),
+    },
+  },
+);
 
-  type TimetrackingClientSummary {
-    clientId: ID
-    clientName: String
-    durationSeconds: Int!
-    billableSeconds: Int!
-  }
+export const TimetrackingClientSummary = ph.object(
+  "TimetrackingClientSummary",
+  {
+    fields: {
+      clientId: ph.ID(),
+      clientName: ph.String(),
+      durationSeconds: ph.Int({ required: true }),
+      billableSeconds: ph.Int({ required: true }),
+    },
+  },
+);
 
-  type TimetrackingMemberSummary {
-    address: String
-    name: String
-    durationSeconds: Int!
-    billableSeconds: Int!
-  }
+export const TimetrackingMemberSummary = ph.object(
+  "TimetrackingMemberSummary",
+  {
+    fields: {
+      address: ph.String(),
+      name: ph.String(),
+      durationSeconds: ph.Int({ required: true }),
+      billableSeconds: ph.Int({ required: true }),
+    },
+  },
+);
 
-  type TimetrackingWorkspaceMember {
-    localId: ID!
-    address: String
-    did: String
-    name: String!
-    avatarUrl: String
-    role: String!
-    status: String!
-  }
+export const TimetrackingWorkspaceMember = ph.object(
+  "TimetrackingWorkspaceMember",
+  {
+    fields: {
+      localId: ph.ID({ required: true }),
+      address: ph.String(),
+      did: ph.String(),
+      name: ph.String({ required: true }),
+      avatarUrl: ph.String(),
+      role: ph.String({ required: true }),
+      status: ph.String({ required: true }),
+    },
+  },
+);
 
-  type TimetrackingWorkspaceProject {
-    localId: ID!
-    name: String!
-    clientId: ID
-    clientName: String
-    color: String!
-    billable: Boolean!
-    status: String!
-  }
+export const TimetrackingWorkspaceProject = ph.object(
+  "TimetrackingWorkspaceProject",
+  {
+    fields: {
+      localId: ph.ID({ required: true }),
+      name: ph.String({ required: true }),
+      clientId: ph.ID(),
+      clientName: ph.String(),
+      color: ph.String({ required: true }),
+      billable: ph.Boolean({ required: true }),
+      status: ph.String({ required: true }),
+    },
+  },
+);
 
-  type TimetrackingWorkspaceClient {
-    localId: ID!
-    name: String!
-    status: String!
-  }
-
-  type Query {
-    tt_timeEntries(
-      driveId: ID!
-      ownerAddress: String
-      from: String
-      to: String
-    ): [TimetrackingEntry!]!
-    tt_summaryByDay(
-      driveId: ID!
-      ownerAddress: String
-      from: String
-      to: String
-    ): [TimetrackingDaySummary!]!
-    tt_summaryByProject(
-      driveId: ID!
-      ownerAddress: String
-      from: String
-      to: String
-    ): [TimetrackingProjectSummary!]!
-    tt_summaryByClient(
-      driveId: ID!
-      ownerAddress: String
-      from: String
-      to: String
-    ): [TimetrackingClientSummary!]!
-    tt_teamReport(
-      driveId: ID!
-      callerAddress: String
-      from: String
-      to: String
-    ): [TimetrackingMemberSummary!]!
-    tt_workspaceMembers(driveId: ID!): [TimetrackingWorkspaceMember!]!
-    tt_workspaceProjects(driveId: ID!): [TimetrackingWorkspaceProject!]!
-    tt_workspaceClients(driveId: ID!): [TimetrackingWorkspaceClient!]!
-  }
-`;
+export const TimetrackingWorkspaceClient = ph.object(
+  "TimetrackingWorkspaceClient",
+  {
+    fields: {
+      localId: ph.ID({ required: true }),
+      name: ph.String({ required: true }),
+      status: ph.String({ required: true }),
+    },
+  },
+);

@@ -1,7 +1,3 @@
-/**
- * WARNING: DO NOT EDIT
- * This file is auto-generated and updated by codegen
- */
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
 import {
   useDocumentById,
@@ -9,14 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type {
-  TimesheetAction,
-  TimesheetDocument,
-} from "document-models/timesheet/v1";
-import {
-  assertIsTimesheetDocument,
-  isTimesheetDocument,
-} from "./gen/document-schema.js";
+import type { TimesheetAction, TimesheetDocument } from "./names.js";
+import { assertIsTimesheetDocument, isTimesheetDocument } from "./names.js";
 
 /** Hook to get a Timesheet document by its id */
 export function useTimesheetDocumentById(

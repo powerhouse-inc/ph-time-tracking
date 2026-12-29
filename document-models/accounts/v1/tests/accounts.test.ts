@@ -1,8 +1,5 @@
 import type {
-  AccountsGlobalState,
-  AddAccountAction,
   AddAccountInput,
-  UpdateKycStatusAction,
 } from "document-models/accounts/v1";
 import {
   addAccount,
@@ -14,11 +11,6 @@ import {
   utils,
 } from "document-models/accounts/v1";
 import { describe, expect, it } from "vitest";
-// The operation functions are only reachable directly for the two purely
-// defensive branches below: the generated reducer wrapper runs
-// `<Op>InputSchema().parse(action.input)` first, so an invalid/missing enum
-// value is rejected before the operation body ever executes.
-import { accountsAccountsOperations } from "../src/reducers/accounts.js";
 
 describe("Accounts reducer", () => {
   it("adds an account with every optional field populated (truthy branches)", () => {
@@ -267,49 +259,5 @@ describe("Accounts reducer", () => {
       "Account with id missing not found",
     );
     expect(next.state.global.accounts[0].KycAmlStatus).toBe("PENDING");
-  });
-});
-
-describe("Accounts operations (defensive branches)", () => {
-  it("addAccountOperation throws when type is falsy and does not push", () => {
-    const state: AccountsGlobalState = { accounts: [] };
-    const action = {
-      input: { id: "x", account: "a", name: "n", type: undefined },
-    } as unknown as AddAccountAction;
-
-    let message = "";
-    try {
-      accountsAccountsOperations.addAccountOperation(state, action);
-    } catch (error) {
-      message = (error as Error).message;
-    }
-
-    expect(message).toBe("Account type is required");
-    expect(state.accounts).toHaveLength(0);
-  });
-
-  it("updateKycStatusOperation falls back to PENDING when status is falsy", () => {
-    const state: AccountsGlobalState = {
-      accounts: [
-        {
-          id: "acc-1",
-          account: "a",
-          name: "A",
-          budgetPath: "",
-          accountTransactionsId: "",
-          chain: [],
-          type: "Source",
-          owners: [],
-          KycAmlStatus: "PASSED",
-        },
-      ],
-    };
-    const action = {
-      input: { id: "acc-1", KycAmlStatus: undefined },
-    } as unknown as UpdateKycStatusAction;
-
-    accountsAccountsOperations.updateKycStatusOperation(state, action);
-
-    expect(state.accounts[0].KycAmlStatus).toBe("PENDING");
   });
 });

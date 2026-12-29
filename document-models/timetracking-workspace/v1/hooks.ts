@@ -1,7 +1,3 @@
-/**
- * WARNING: DO NOT EDIT
- * This file is auto-generated and updated by codegen
- */
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
 import {
   useDocumentById,
@@ -12,11 +8,11 @@ import {
 import type {
   TimetrackingWorkspaceAction,
   TimetrackingWorkspaceDocument,
-} from "document-models/timetracking-workspace/v1";
+} from "./names.js";
 import {
   assertIsTimetrackingWorkspaceDocument,
   isTimetrackingWorkspaceDocument,
-} from "./gen/document-schema.js";
+} from "./names.js";
 
 /** Hook to get a TimetrackingWorkspace document by its id */
 export function useTimetrackingWorkspaceDocumentById(

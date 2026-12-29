@@ -1,34 +1,34 @@
-import { AccountTransactions as AccountTransactionsV1 } from "document-models/account-transactions/v1";
-import { Accounts as AccountsV1 } from "document-models/accounts/v1";
-import { BillingStatement as BillingStatementV1 } from "document-models/billing-statement/v1";
-import { Content as ContentV1 } from "document-models/content/v1";
-import { ExpenseReport as ExpenseReportV1 } from "document-models/expense-report/v1";
-import { Invoice as InvoiceV1 } from "document-models/invoice/v1";
-import { LeadFunnel as LeadFunnelV1 } from "document-models/lead-funnel/v1";
-import { OperationalHubProfile as OperationalHubProfileV1 } from "document-models/operational-hub-profile/v1";
-import { ScopeOfWork as ScopeOfWorkV1 } from "document-models/scope-of-work/v1";
-import { SnapshotReport as SnapshotReportV1 } from "document-models/snapshot-report/v1";
-import { Survey as SurveyV1 } from "document-models/survey/v1";
-import { Timesheet as TimesheetV1 } from "document-models/timesheet/v1";
-import { TimetrackingWorkspace as TimetrackingWorkspaceV1 } from "document-models/timetracking-workspace/v1";
-
 /**
  * WARNING: DO NOT EDIT
  * This file is auto-generated and updated by codegen
  */
+import * as modelSource0 from "./account-transactions/index.js";
+import * as modelSource1 from "./accounts/index.js";
+import * as modelSource2 from "./billing-statement/index.js";
+import * as modelSource3 from "./content/index.js";
+import * as modelSource4 from "./expense-report/index.js";
+import * as modelSource5 from "./invoice/index.js";
+import * as modelSource6 from "./lead-funnel/index.js";
+import * as modelSource7 from "./operational-hub-profile/index.js";
+import * as modelSource8 from "./scope-of-work/index.js";
+import * as modelSource9 from "./snapshot-report/index.js";
+import * as modelSource10 from "./survey/index.js";
+import * as modelSource11 from "./timesheet/index.js";
+import * as modelSource12 from "./timetracking-workspace/index.js";
 
 export const documentModels = [
-  AccountTransactionsV1,
-  AccountsV1,
-  BillingStatementV1,
-  ContentV1,
-  ExpenseReportV1,
-  InvoiceV1,
-  LeadFunnelV1,
-  OperationalHubProfileV1,
-  ScopeOfWorkV1,
-  SnapshotReportV1,
-  SurveyV1,
-  TimesheetV1,
-  TimetrackingWorkspaceV1,
+  modelSource0.AccountTransactions,
+  modelSource1.Accounts,
+  modelSource2.BillingStatement,
+  modelSource3.Content,
+  modelSource4.ExpenseReport,
+  modelSource5.Invoice,
+  modelSource5.InvoiceV1,
+  modelSource6.LeadFunnel,
+  modelSource7.OperationalHubProfile,
+  modelSource8.ScopeOfWork,
+  modelSource9.SnapshotReport,
+  modelSource10.Survey,
+  modelSource11.Timesheet,
+  modelSource12.TimetrackingWorkspace,
 ] as const;
