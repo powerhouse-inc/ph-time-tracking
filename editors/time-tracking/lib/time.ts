@@ -17,6 +17,9 @@ export function formatDuration(seconds: number): string {
   return `${Math.floor(s / 3600)}:${two(Math.floor((s % 3600) / 60))}:${two(s % 60)}`;
 }
 
+export const percent = (part: number, whole: number): string =>
+  `${whole ? Math.round((part / whole) * 100) : 0}%`;
+
 /**
  * The seconds in a typed duration, or null when it isn't one. It takes
  * "1:30", "1:30:15", "1.5" and "1,5" (hours), "90m", "1h 30m" and "45s".

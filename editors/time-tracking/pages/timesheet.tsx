@@ -125,7 +125,7 @@ export default function TimesheetPage() {
                 <td colSpan={10} className="px-2! py-1.5!">
                   <ProjectPicker
                     value={undefined}
-                    onPick={(projectId) => {
+                    onPick={({ projectId }) => {
                       if (projectId)
                         setAdded((ids) => [...new Set([...ids, projectId])]);
                     }}

@@ -8,10 +8,18 @@ import type {
 import { sameAddress, shortAddress } from "./address.js";
 import { colorFor, NEUTRAL } from "./colors.js";
 import type { Sheet, Workspace } from "./read.js";
-import { addDays, localDayKey, secondsOf, startOfWeek } from "./time.js";
+import {
+  addDays,
+  formatDuration,
+  localDayKey,
+  percent,
+  secondsOf,
+  startOfWeek,
+} from "./time.js";
 
 /** An entry with everything a report says about it. */
 export interface Row extends TimeEntry {
+  sheetId: string;
   owner: string;
   person: string;
   project: Project | undefined;
@@ -38,6 +46,7 @@ export function rowsOf(
         const seconds = secondsOf(entry);
         return {
           ...entry,
+          sheetId: sheet.id,
           owner,
           person,
           project,
@@ -65,6 +74,11 @@ const month = (day: Date, by = 0) =>
 const midnight = (day: Date) =>
   new Date(day.getFullYear(), day.getMonth(), day.getDate());
 
+export const thisWeek = (day = new Date()): Range => ({
+  from: startOfWeek(day),
+  to: addDays(startOfWeek(day), 7),
+});
+
 export const PRESETS: { name: string; range: (today: Date) => Range }[] = [
   {
     name: "Today",
@@ -74,10 +88,7 @@ export const PRESETS: { name: string; range: (today: Date) => Range }[] = [
     name: "Yesterday",
     range: (d) => ({ from: addDays(midnight(d), -1), to: midnight(d) }),
   },
-  {
-    name: "This week",
-    range: (d) => ({ from: startOfWeek(d), to: addDays(startOfWeek(d), 7) }),
-  },
+  { name: "This week", range: thisWeek },
   {
     name: "Last week",
     range: (d) => ({ from: addDays(startOfWeek(d), -7), to: startOfWeek(d) }),
@@ -115,14 +126,18 @@ const daysIn = ({ from, to }: Range) => Math.round((+to - +from) / 864e5);
 /** "This week", or the first and last day of a range without a name. */
 export function rangeName(range: Range, today = new Date()): string {
   const preset = PRESETS.find((p) => sameRange(p.range(today), range));
-  return (
-    preset?.name ??
-    new Intl.DateTimeFormat([], { dateStyle: "medium" }).formatRange(
-      range.from,
-      addDays(range.to, -1),
-    )
-  );
+  return preset?.name ?? rangeDates(range);
 }
+
+export const rangeDates = ({ from, to }: Range): string =>
+  new Intl.DateTimeFormat([], { dateStyle: "medium" }).formatRange(
+    from,
+    addDays(to, -1),
+  );
+
+/** "2026-12-01-to-2026-12-31", for the name of a file. */
+export const rangeKey = ({ from, to }: Range): string =>
+  `${localDayKey(from)}-to-${localDayKey(addDays(to, -1))}`;
 
 /** The range before or after one: whole months for whole months, else as many days. */
 export function stepRange({ from, to }: Range, by: 1 | -1): Range {
@@ -231,6 +246,21 @@ const IDENTITIES: Record<
   }),
 };
 
+export const GROUPINGS: readonly (readonly [Grouping, string])[] = [
+  ["project", "Project"],
+  ["client", "Client"],
+  ["person", "Person"],
+  ["description", "Description"],
+];
+
+/** What a group opens into. */
+export const WITHIN: Record<Grouping, Grouping> = {
+  project: "description",
+  client: "project",
+  person: "project",
+  description: "person",
+};
+
 /** The rows by what they are for, the longest first. */
 export function groupsOf(rows: readonly Row[], by: Grouping): Group[] {
   const groups = Map.groupBy(rows, (row) => IDENTITIES[by](row).key);
@@ -282,6 +312,23 @@ export const formatAmount = (amount: number, currency: string): string =>
   new Intl.NumberFormat("en-US", { style: "currency", currency }).format(
     amount,
   );
+
+/** The numbers over a report; what the time is worth only with a currency. */
+export function statsOf(
+  rows: readonly Row[],
+  money: string | undefined,
+): [name: string, value: string][] {
+  const { seconds, billable, amount } = sumOf(rows);
+  const days = new Set(rows.map((row) => localDayKey(new Date(row.start))));
+  return [
+    ["Total", formatDuration(seconds)],
+    ["Billable", `${formatDuration(billable)} · ${percent(billable, seconds)}`],
+    ...(money
+      ? [["Amount", formatAmount(amount, money)] as [string, string]]
+      : []),
+    ["Average per day worked", formatDuration(seconds / (days.size || 1))],
+  ];
+}
 
 /** A value as a spreadsheet takes it; one it would read as a formula is marked as text. */
 function cell(value: string | number): string {

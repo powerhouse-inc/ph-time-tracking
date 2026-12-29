@@ -25,6 +25,7 @@ const workspace: Workspace = {
       address: "0xAAAA",
       did: null,
       avatarUrl: null,
+      weeklyHours: null,
       role: "ADMIN",
       status: "ACTIVE",
     },

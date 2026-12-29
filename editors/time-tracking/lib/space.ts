@@ -3,7 +3,7 @@ import { useUser } from "@powerhousedao/reactor-browser";
 import type { TimeEntry } from "document-models/timesheet";
 import { useMemo } from "react";
 import { useDriveDocuments, useDriveWritable } from "../data/drive-data.js";
-import { timeLog } from "./api.js";
+import { timeLog, type TimeLog } from "./api.js";
 import { sameAddress, shortAddress } from "./address.js";
 import {
   readSheets,
@@ -13,7 +13,7 @@ import {
   type Workspace,
 } from "./read.js";
 import { rowsOf, type Row } from "./report.js";
-import { managesIn } from "./roles.js";
+import { rightsIn, type Rights } from "./roles.js";
 
 /** Undefined for a drive that isn't set up yet. */
 export function useMaybeWorkspace(): Workspace | undefined {
@@ -48,10 +48,8 @@ export function useMe(): Person | undefined {
   );
 }
 
-export function useCanManage(): boolean {
-  const workspace = useMaybeWorkspace();
-  const address = useMe()?.address;
-  return !!workspace && managesIn(workspace, address);
+export function useRights(): Rights {
+  return rightsIn(useWorkspace(), useMe()?.address);
 }
 
 /** The signed-in person's own hours, and the way to change them; undefined for someone who may only look. */
@@ -77,7 +75,7 @@ const NONE: TimeEntry[] = [];
 export function useRows(): Row[] {
   const sheets = useSheets();
   const workspace = useWorkspace();
-  const all = useCanManage();
+  const all = useRights().manages;
   const address = useMe()?.address;
   return useMemo(
     () =>
@@ -89,4 +87,21 @@ export function useRows(): Row[] {
       ),
     [sheets, workspace, all, address],
   );
+}
+
+/**
+ * How the person may change someone's time: their own, or anybody's for an
+ * admin. Undefined for time they may only look at.
+ */
+export function useLogOf(): (
+  owner: Person,
+  sheetId?: string,
+) => TimeLog | undefined {
+  const me = useMe();
+  const writable = useDriveWritable();
+  const { controls } = useRights();
+  return (owner, sheetId) =>
+    writable && (controls || owner.address === me?.address)
+      ? timeLog(owner, sheetId)
+      : undefined;
 }

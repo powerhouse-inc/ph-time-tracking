@@ -1,8 +1,8 @@
 import { ROLE_NAMES } from "../lib/roles.js";
 import { sameAddress } from "../lib/address.js";
-import { useCanManage, useMe, useWorkspace } from "../lib/space.js";
+import { useRights, useMe, useWorkspace } from "../lib/space.js";
 import { Link, usePathname } from "../nav.js";
-import { MENU, pageAt, TIME_VIEWS } from "../pages/index.js";
+import { mayOpen, MENU, pageAt, TIME_VIEWS } from "../pages/index.js";
 import { Avatar } from "./ui.js";
 
 /** The pages, and who is signed in. */
@@ -11,7 +11,7 @@ export function Sidebar({ onPick }: { onPick?: () => void }) {
   // The calendar and the timesheet are other views of the timer's page.
   const here = open && TIME_VIEWS.includes(open) ? TIME_VIEWS[0] : open;
   const { name, members } = useWorkspace();
-  const canManage = useCanManage();
+  const rights = useRights();
   const me = useMe();
   const role = members.find((m) => sameAddress(m.address, me?.address))?.role;
 
@@ -31,7 +31,7 @@ export function Sidebar({ onPick }: { onPick?: () => void }) {
               {heading}
             </div>
             {pages
-              .filter((page) => canManage || !page.managerial)
+              .filter((page) => mayOpen(page, rights))
               .map((page) => (
                 <Link
                   key={page.path}

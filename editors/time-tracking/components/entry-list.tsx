@@ -148,7 +148,7 @@ function EntryRow({
         <ProjectPicker
           value={projectId}
           className="max-w-full self-start md:max-w-56! md:self-center!"
-          onPick={(id) => change({ projectId: id })}
+          onPick={change}
         />
       </div>
       <div className="hidden items-center md:flex!">

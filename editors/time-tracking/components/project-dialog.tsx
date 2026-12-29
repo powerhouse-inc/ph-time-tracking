@@ -78,7 +78,7 @@ export function ProjectDialog({
           )}
         </label>
         <fieldset className="tt-field">
-          <legend className="mb-1.5">Colour</legend>
+          <legend className="mb-1.5">Color</legend>
           <div className="flex flex-wrap gap-1.5">
             {PROJECT_COLORS.map(([colorName, color]) => (
               <button

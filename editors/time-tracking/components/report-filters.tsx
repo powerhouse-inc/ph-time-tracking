@@ -11,7 +11,7 @@ import {
   type Row,
 } from "../lib/report.js";
 import { colorFor } from "../lib/colors.js";
-import { useCanManage, useWorkspace } from "../lib/space.js";
+import { useRights, useWorkspace } from "../lib/space.js";
 import { addDays, dayFromKey, localDayKey } from "../lib/time.js";
 import { OptionList, type Option } from "./option-list.js";
 import { MenuItem, Popover } from "./popover.js";
@@ -126,12 +126,12 @@ export function ReportFilters({
   onChange: (filters: Filters) => void;
 }) {
   const { projects, clients } = useWorkspace();
-  const canManage = useCanManage();
+  const { manages } = useRights();
   const people = new Map(rows.map((row) => [row.owner, row.person]));
   const named = (items: readonly { id: string; name: string }[]) =>
     items.map(({ id, name, ...item }) => ({ key: id, name, ...item }));
   const lists: [key: ListFilter, name: string, options: Option[]][] = [
-    ...(canManage
+    ...(manages
       ? [
           [
             "people",

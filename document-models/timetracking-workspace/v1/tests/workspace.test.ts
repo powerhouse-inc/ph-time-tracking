@@ -71,6 +71,7 @@ describe("a member", () => {
         avatarUrl: null,
         role: "ADMIN",
         status: "INVITED",
+        weeklyHours: null,
       },
     ]);
     const changed = after(
@@ -81,6 +82,7 @@ describe("a member", () => {
         address: null,
         avatarUrl: "https://example.org/ada.png",
         status: "ACTIVE",
+        weeklyHours: 32,
       }),
       actions.setMemberRole({ id: "m1", role: "MEMBER" }),
     );
@@ -90,6 +92,7 @@ describe("a member", () => {
       avatarUrl: "https://example.org/ada.png",
       status: "ACTIVE",
       role: "MEMBER",
+      weeklyHours: 32,
     });
     expect(
       after(ada, actions.archiveMember({ id: "m1" })).members[0]?.status,

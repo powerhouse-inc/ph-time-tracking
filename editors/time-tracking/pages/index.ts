@@ -4,19 +4,30 @@ import {
   CalendarDays,
   Clock,
   Folder,
+  LayoutDashboard,
   Settings,
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { lazy, type ComponentType } from "react";
+import type { ComponentType } from "react";
+import type { Rights } from "../lib/roles.js";
+import CalendarPage from "./calendar.js";
+import ClientsPage from "./clients.js";
+import DashboardPage from "./dashboard.js";
+import ProjectsPage from "./projects.js";
+import ReportsPage from "./reports.js";
+import SettingsPage from "./settings.js";
+import TeamPage from "./team.js";
+import TimerPage from "./timer.js";
+import TimesheetPage from "./timesheet.js";
 
 export interface Page {
   path: string;
   name: string;
   icon: LucideIcon;
   Component: ComponentType;
-  /** Only for the people who run the space. */
-  managerial?: boolean;
+  /** The right someone needs to open it; everybody may without one. */
+  needs?: keyof Rights;
   /** Takes exactly the room there is and scrolls inside. */
   fills?: boolean;
 }
@@ -25,54 +36,61 @@ const timer: Page = {
   path: "/",
   name: "Timer",
   icon: Clock,
-  Component: lazy(() => import("./timer.js")),
+  Component: TimerPage,
 };
 const calendar: Page = {
   path: "/calendar",
   name: "Calendar",
   icon: CalendarDays,
-  Component: lazy(() => import("./calendar.js")),
+  Component: CalendarPage,
   fills: true,
 };
 const timesheet: Page = {
   path: "/timesheet",
   name: "Timesheet",
   icon: Clock,
-  Component: lazy(() => import("./timesheet.js")),
+  Component: TimesheetPage,
 };
 const reports: Page = {
   path: "/reports",
   name: "Reports",
   icon: BarChart3,
-  Component: lazy(() => import("./reports.js")),
+  Component: ReportsPage,
+};
+const dashboard: Page = {
+  path: "/dashboard",
+  name: "Dashboard",
+  icon: LayoutDashboard,
+  Component: DashboardPage,
+  needs: "manages",
 };
 const manage: Page[] = [
   {
     path: "/projects",
     name: "Projects",
     icon: Folder,
-    Component: lazy(() => import("./projects.js")),
+    Component: ProjectsPage,
   },
   {
     path: "/clients",
     name: "Clients",
     icon: Briefcase,
-    Component: lazy(() => import("./clients.js")),
-    managerial: true,
+    Component: ClientsPage,
+    needs: "manages",
   },
   {
     path: "/team",
     name: "Team",
     icon: Users,
-    Component: lazy(() => import("./team.js")),
-    managerial: true,
+    Component: TeamPage,
+    needs: "controls",
   },
   {
     path: "/settings",
     name: "Settings",
     icon: Settings,
-    Component: lazy(() => import("./settings.js")),
-    managerial: true,
+    Component: SettingsPage,
+    needs: "controls",
   },
 ];
 
@@ -81,14 +99,18 @@ export const TIME_VIEWS = [timer, calendar, timesheet];
 
 export const MENU: { heading: string; pages: Page[] }[] = [
   { heading: "Track", pages: [timer] },
-  { heading: "Analyze", pages: [reports] },
+  { heading: "Analyze", pages: [dashboard, reports] },
   { heading: "Manage", pages: manage },
 ];
 
 /** What a phone's bottom bar holds; the rest is in the menu. */
 export const TABS = [timer, calendar, reports];
 
-const PAGES = [...TIME_VIEWS, reports, ...manage];
+const PAGES = [...TIME_VIEWS, dashboard, reports, ...manage];
 
+/** The page a path opens; what follows its name, as in `/reports/0x…`, is for the page. */
 export const pageAt = (path: string): Page | undefined =>
-  PAGES.find((page) => page.path === path);
+  PAGES.find((page) => page.path === `/${path.split("/")[1] ?? ""}`);
+
+export const mayOpen = ({ needs }: Page, rights: Rights): boolean =>
+  !needs || rights[needs];

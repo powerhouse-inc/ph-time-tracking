@@ -1,5 +1,5 @@
 import type { Bar, Group } from "../lib/report.js";
-import { formatDuration } from "../lib/time.js";
+import { formatDuration, percent } from "../lib/time.js";
 import { Dot } from "./ui.js";
 
 /** Time per day, week or month: the pink part is billable. */
@@ -107,6 +107,3 @@ export function Donut({
     </svg>
   );
 }
-
-export const percent = (part: number, whole: number): string =>
-  `${whole ? Math.round((part / whole) * 100) : 0}%`;

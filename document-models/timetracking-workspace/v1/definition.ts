@@ -21,6 +21,8 @@ export const Member = ph.object("Member", {
     avatarUrl: ph.URL(),
     role: ph.ref(MemberRole, { required: true }),
     status: ph.ref(MemberStatus, { required: true }),
+    /** How many hours a week the person is meant to work. */
+    weeklyHours: ph.Float(),
   },
 });
 
@@ -82,6 +84,7 @@ export const AddMemberInput = ph.input("AddMemberInput", {
     name: ph.String({ required: true }),
     avatarUrl: ph.URL(),
     role: ph.ref(MemberRole, { required: true }),
+    weeklyHours: ph.Float(),
   },
 });
 
@@ -92,6 +95,7 @@ export const UpdateMemberInput = ph.input("UpdateMemberInput", {
     address: ph.String(),
     avatarUrl: ph.URL(),
     status: ph.ref(MemberStatus),
+    weeklyHours: ph.Float(),
   },
 });
 

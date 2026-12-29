@@ -18,7 +18,9 @@ export default function TimerPage() {
           <p>An admin of the space can give you that right.</p>
         </EmptyState>
       ) : entries.length === 0 ? (
-        <EmptyState title="Nothing tracked yet">
+        <EmptyState
+          title={running ? "Your timer is running" : "Nothing tracked yet"}
+        >
           <p>
             Write above what you are working on and press the pink button.
             Forgot to? Add the time by hand with +.

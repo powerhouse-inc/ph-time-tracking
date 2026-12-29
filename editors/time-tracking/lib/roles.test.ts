@@ -3,7 +3,7 @@ import type {
   WorkspaceState,
 } from "document-models/timetracking-workspace";
 import { expect, it } from "vitest";
-import { isLastAdmin, managesIn } from "./roles.js";
+import { isLastAdmin, rightsIn } from "./roles.js";
 
 const member = (id: string, more: Partial<Member>): Member => ({
   id,
@@ -11,6 +11,7 @@ const member = (id: string, more: Partial<Member>): Member => ({
   address: `0x${id}`,
   did: null,
   avatarUrl: null,
+  weeklyHours: null,
   role: "MEMBER",
   status: "ACTIVE",
   ...more,
@@ -31,9 +32,16 @@ it("admins, managers and billing run the space; members and strangers don't", ()
     member("d", { role: "MANAGER", status: "ARCHIVED" }),
   );
   expect(
-    ["0xA", "0xb", "0xc", "0xd", "0xe"].map((a) => managesIn(space, a)),
+    ["0xA", "0xb", "0xc", "0xd", "0xe"].map((a) => rightsIn(space, a).manages),
   ).toEqual([true, true, false, false, false]);
-  expect(managesIn(space, undefined)).toBe(false);
+  expect(rightsIn(space, undefined)).toEqual({
+    manages: false,
+    controls: false,
+  });
+  expect(["0xa", "0xb"].map((a) => rightsIn(space, a).controls)).toEqual([
+    true,
+    false,
+  ]);
 });
 
 it("a space without an admin can be run by anyone who may change it", () => {
@@ -41,7 +49,10 @@ it("a space without an admin can be run by anyone who may change it", () => {
     member("a", { role: "ADMIN", status: "ARCHIVED" }),
     member("b", { role: "ADMIN", address: null }),
   );
-  expect(managesIn(orphaned, "0xc")).toBe(true);
+  expect(rightsIn(orphaned, "0xc")).toEqual({
+    manages: true,
+    controls: true,
+  });
 });
 
 it("knows its last admin", () => {

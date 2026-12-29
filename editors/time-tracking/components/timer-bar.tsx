@@ -41,7 +41,7 @@ export function TimerBar() {
         key={running?.id ?? "next"}
         value={what.description}
         onChange={(description) => change({ description })}
-        onPick={(details) => change(details)}
+        onPick={change}
         onEnter={(description) => {
           if (!running && !busy) start({ ...next, description });
         }}
@@ -50,9 +50,7 @@ export function TimerBar() {
         <ProjectPicker
           value={what.projectId}
           className="max-w-44 xl:max-w-72!"
-          onPick={(projectId, billable = what.billable) =>
-            change({ projectId, billable })
-          }
+          onPick={change}
         />
         <TagPicker value={what.tags} onPick={(tags) => change({ tags })} />
         <BillableToggle

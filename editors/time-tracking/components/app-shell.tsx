@@ -1,11 +1,11 @@
 import { Menu } from "lucide-react";
-import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDriveProblem, useDriveWritable } from "../data/drive-data.js";
 import { ChangeRefused } from "../lib/api.js";
-import { useCanManage, useMaybeWorkspace } from "../lib/space.js";
+import { useMaybeWorkspace, useRights } from "../lib/space.js";
 import { toast } from "../lib/toast.js";
 import { Link, usePathname } from "../nav.js";
-import { pageAt, TABS } from "../pages/index.js";
+import { mayOpen, pageAt, TABS } from "../pages/index.js";
 import { FirstRun } from "./first-run.js";
 import { Sidebar } from "./sidebar.js";
 import { TimerBar } from "./timer-bar.js";
@@ -91,8 +91,8 @@ function Banner() {
 
 function OpenPage({ path }: { path: string }) {
   const page = pageAt(path);
-  const canManage = useCanManage();
-  const allowed = page && (canManage || !page.managerial);
+  const rights = useRights();
+  const allowed = page && mayOpen(page, rights);
   return (
     <div
       className={`mx-auto w-full max-w-7xl px-3 py-4 md:px-6! md:py-5! ${
@@ -100,9 +100,7 @@ function OpenPage({ path }: { path: string }) {
       }`}
     >
       {allowed ? (
-        <Suspense fallback={null}>
-          <page.Component />
-        </Suspense>
+        <page.Component />
       ) : (
         <EmptyState
           title={

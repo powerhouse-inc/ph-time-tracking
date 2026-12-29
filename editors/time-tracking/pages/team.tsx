@@ -49,6 +49,7 @@ export default function TeamPage() {
               <th>Name</th>
               <th>Role</th>
               <th>Wallet address</th>
+              <th>Hours a week</th>
               <th data-number>This week</th>
               <th className="w-12" />
             </tr>
@@ -95,7 +96,7 @@ export default function TeamPage() {
                     </td>
                     <td className="px-2! py-1.5!">
                       <InlineText
-                        className="min-w-52 font-mono text-xs!"
+                        className="min-w-88 font-mono text-xs!"
                         label={`Wallet address of ${member.name}`}
                         placeholder="Without one, their time has no name"
                         value={member.address ?? ""}
@@ -106,6 +107,22 @@ export default function TeamPage() {
                                 address: address.toLowerCase() || null,
                               })
                         }
+                      />
+                    </td>
+                    <td className="px-2! py-1.5!">
+                      <InlineText
+                        className="w-20! text-right tabular-nums"
+                        label={`Hours a week of ${member.name}`}
+                        placeholder="–"
+                        value={member.weeklyHours?.toString() ?? ""}
+                        onSave={(typed) => {
+                          const hours = typed ? Number(typed) : null;
+                          return hours !== null && !(hours > 0 && hours <= 168)
+                            ? refuse("Write the hours of a week as a number.")
+                            : workspaceApi.updateMember(id, member.id, {
+                                weeklyHours: hours,
+                              });
+                        }}
                       />
                     </td>
                     <td data-number>
@@ -146,9 +163,10 @@ export default function TeamPage() {
         onSwitch={() => setShowArchived((shown) => !shown)}
       />
       <p className="mt-4 max-w-2xl text-xs text-tt-muted">
-        Admins, managers and billing see everybody’s time and set up projects;
-        members see their own. Whether someone can open this space at all is set
-        in the space’s own access settings.
+        Admins run the team and can correct everybody’s time. Managers and
+        billing see everybody’s time and set up projects. Members see their own.
+        Whether someone can open this space at all is set in the space’s own
+        access settings.
       </p>
     </>
   );
@@ -202,6 +220,7 @@ function AddMember() {
         name: name.trim(),
         address: typed.toLowerCase() || null,
         role,
+        weeklyHours: null,
       });
       setName("");
       setAddress("");

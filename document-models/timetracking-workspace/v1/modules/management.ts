@@ -70,6 +70,7 @@ export const timetrackingWorkspaceManagement =
             avatarUrl: input.avatarUrl ?? null,
             role: input.role,
             status: "INVITED",
+            weeklyHours: input.weeklyHours ?? null,
           });
         },
       }),
@@ -87,12 +88,14 @@ export const timetrackingWorkspaceManagement =
             )
           )
             throw new DuplicateMemberError("Member address already exists");
-          // An address given as null is taken away; one left out stays.
+          // An address or number of hours given as null is taken away.
           if (input.address !== undefined)
             member.address = input.address || null;
           if (input.name) member.name = input.name;
           if (input.avatarUrl) member.avatarUrl = input.avatarUrl;
           if (input.status) member.status = input.status;
+          if (input.weeklyHours !== undefined)
+            member.weeklyHours = input.weeklyHours;
         },
       }),
       setMemberRole: scopes.global({

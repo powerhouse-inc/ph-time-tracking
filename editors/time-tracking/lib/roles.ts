@@ -18,19 +18,27 @@ const admins = ({ members }: WorkspaceState) =>
     (m) => m.role === "ADMIN" && m.status !== "ARCHIVED" && m.address,
   );
 
-/** Whether a person sets up projects, clients and people, and sees everybody's hours. */
-export function managesIn(
+/** What a person may do in the app, by their role. */
+export interface Rights {
+  /** Sees everybody's time and what it is worth; sets up projects and clients. */
+  manages: boolean;
+  /** Runs the team: its people and roles, the settings, and other people's time. */
+  controls: boolean;
+}
+
+export function rightsIn(
   workspace: WorkspaceState,
   address: string | undefined,
-): boolean {
+): Rights {
   // A space whose last admin is gone can still be run, or nobody could repair it.
-  if (admins(workspace).length === 0) return true;
-  return workspace.members.some(
-    (m) =>
-      m.status !== "ARCHIVED" &&
-      sameAddress(m.address, address) &&
-      MANAGING.includes(m.role),
-  );
+  if (admins(workspace).length === 0) return { manages: true, controls: true };
+  const role = workspace.members.find(
+    (m) => m.status !== "ARCHIVED" && sameAddress(m.address, address),
+  )?.role;
+  return {
+    manages: !!role && MANAGING.includes(role),
+    controls: role === "ADMIN",
+  };
 }
 
 export function isLastAdmin(workspace: WorkspaceState, id: string): boolean {

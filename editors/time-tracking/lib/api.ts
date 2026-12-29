@@ -171,7 +171,10 @@ export const workspaceApi = {
   ) => changeWorkspace(id, setup.updateClient({ id: clientId, ...patch })),
 
   /** Adds someone who can start at once: nothing sends or accepts an invitation. */
-  addMember: (id: string, input: Pick<Member, "name" | "address" | "role">) => {
+  addMember: (
+    id: string,
+    input: Pick<Member, "name" | "address" | "role" | "weeklyHours">,
+  ) => {
     const memberId = randomId();
     return changeWorkspace(
       id,
@@ -182,7 +185,7 @@ export const workspaceApi = {
   updateMember: (
     id: string,
     memberId: string,
-    patch: Partial<Pick<Member, "name" | "address" | "status">>,
+    patch: Partial<Pick<Member, "name" | "address" | "status" | "weeklyHours">>,
   ) => changeWorkspace(id, setup.updateMember({ id: memberId, ...patch })),
   setRole: (id: string, memberId: string, role: Role) =>
     changeWorkspace(id, setup.setMemberRole({ id: memberId, role })),

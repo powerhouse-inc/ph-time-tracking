@@ -110,9 +110,7 @@ export function EntryDialog({
           <ProjectPicker
             value={what.projectId}
             className="max-w-60 border! border-tt-edge!"
-            onPick={(projectId, billable = what.billable) =>
-              change(entry ? { projectId } : { projectId, billable })
-            }
+            onPick={change}
           />
           <TagPicker value={what.tags} onPick={(tags) => change({ tags })} />
           <BillableToggle
