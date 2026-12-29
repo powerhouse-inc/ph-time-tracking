@@ -26,3 +26,9 @@ export function useDraft(
     },
   };
 }
+
+/** Empties a form's field once it is saved, unless the next one is typed there by then. */
+export const emptied =
+  <T>(saved: T, empty: T) =>
+  (now: T): T =>
+    now === saved ? empty : now;

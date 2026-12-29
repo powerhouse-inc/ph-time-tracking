@@ -13,6 +13,7 @@ import { groupsOf } from "../lib/report.js";
 import { useRows, useWorkspace } from "../lib/space.js";
 import { formatDuration } from "../lib/time.js";
 import { useBusy } from "../lib/use-busy.js";
+import { emptied } from "../lib/use-draft.js";
 
 export default function ClientsPage() {
   const { id, clients, projects } = useWorkspace();
@@ -35,7 +36,11 @@ export default function ClientsPage() {
   const add = (event: SubmitEvent) => {
     event.preventDefault();
     if (!name.trim() || busy) return;
-    run(() => workspaceApi.addClient(id, name.trim()).then(() => setName("")));
+    run(() =>
+      workspaceApi
+        .addClient(id, name.trim())
+        .then(() => setName(emptied(name, ""))),
+    );
   };
 
   return (

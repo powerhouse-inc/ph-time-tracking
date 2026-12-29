@@ -17,6 +17,7 @@ import { useMe, useRows, useWorkspace } from "../lib/space.js";
 import { formatDuration, startOfWeek } from "../lib/time.js";
 import { toast } from "../lib/toast.js";
 import { useBusy } from "../lib/use-busy.js";
+import { emptied } from "../lib/use-draft.js";
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const NOT_AN_ADDRESS = "A wallet address is 0x and 40 letters or digits.";
@@ -223,9 +224,9 @@ function AddMember() {
         role,
         weeklyHours: null,
       });
-      setName("");
-      setAddress("");
-      setRole("MEMBER");
+      setName(emptied(name, ""));
+      setAddress(emptied(address, ""));
+      setRole(emptied<Role>(role, "MEMBER"));
     });
   };
 
