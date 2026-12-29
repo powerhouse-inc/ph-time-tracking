@@ -1,6 +1,7 @@
 /**
  * The Timesheet tracking operations of version 1: their errors and reducers.
  */
+import { findById, readBase } from "../../../lookups.js";
 import {
   AddEntriesInput,
   AddEntryInput,
@@ -135,7 +136,7 @@ export const timesheetTracking = timesheetModel.module("tracking", {
       input: AddEntryInput,
       errors: [DuplicateEntryIdError, InvalidTimeRangeError],
       reduce(state, input) {
-        if (state.entries.some((e) => e.id === input.id)) {
+        if (readBase(state.entries).some((e) => e.id === input.id)) {
           throw new DuplicateEntryIdError("Entry id already exists");
         }
         if (endsBefore(input.end, input.start)) {
@@ -156,7 +157,7 @@ export const timesheetTracking = timesheetModel.module("tracking", {
       input: AddEntriesInput,
       errors: [DuplicateEntryIdError, InvalidTimeRangeError],
       reduce(state, { entries }) {
-        const ids = new Set(state.entries.map((entry) => entry.id));
+        const ids = new Set(readBase(state.entries).map((entry) => entry.id));
         if (state.running) ids.add(state.running.id);
         for (const entry of entries) {
           if (ids.has(entry.id))
@@ -173,14 +174,16 @@ export const timesheetTracking = timesheetModel.module("tracking", {
       input: DeleteEntriesInput,
       reduce(state, input) {
         const ids = new Set(input.ids);
-        state.entries = state.entries.filter((entry) => !ids.has(entry.id));
+        state.entries = readBase(state.entries).filter(
+          (entry) => !ids.has(entry.id),
+        );
       },
     }),
     updateEntry: scopes.global({
       input: UpdateEntryInput,
       errors: [EntryNotFoundError, InvalidTimeRangeError],
       reduce(state, input) {
-        const entry = state.entries.find((e) => e.id === input.id);
+        const entry = findById(state.entries, input.id);
         if (!entry) {
           throw new EntryNotFoundError("Entry not found");
         }
@@ -198,11 +201,12 @@ export const timesheetTracking = timesheetModel.module("tracking", {
       input: DeleteEntryInput,
       errors: [EntryNotFoundError],
       reduce(state, input) {
-        const index = state.entries.findIndex((e) => e.id === input.id);
+        const entries = readBase(state.entries);
+        const index = entries.findIndex((e) => e.id === input.id);
         if (index === -1) {
           throw new EntryNotFoundError("Entry not found");
         }
-        state.entries.splice(index, 1);
+        state.entries = entries.toSpliced(index, 1);
       },
     }),
   }),

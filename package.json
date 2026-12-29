@@ -91,7 +91,8 @@
   "dependencies": {
     "jspdf": "4.2.1",
     "jspdf-autotable": "5.0.9",
-    "lucide-react": "^0.560.0"
+    "lucide-react": "^0.560.0",
+    "mutative": "1.3.0"
   },
   "devDependencies": {
     "@powerhousedao/clint": "6.3.18",
