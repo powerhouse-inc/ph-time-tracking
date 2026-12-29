@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@powerhousedao/document-engineering";
 import { DocumentToolbar } from "@powerhousedao/design-system/connect";
+import { toast } from "@powerhousedao/design-system/connect/toast";
 import {
   setSelectedNode,
   useParentFolderForSelectedNode,
@@ -8,7 +9,7 @@ import {
   useDocumentsInSelectedDrive,
   dispatchActions,
 } from "@powerhousedao/reactor-browser";
-import { deleteNode } from "document-drive";
+import { deleteNode } from "@powerhousedao/shared/document-drive";
 import { generateId } from "document-model/core";
 import { useSelectedAccountTransactionsDocument } from "../hooks/useAccountTransactionsDocument.js";
 import {
@@ -24,8 +25,10 @@ import type {
 import { TransactionsTable } from "./components/TransactionsTable.js";
 import { TransactionForm } from "./components/TransactionForm.js";
 import { AccountSection } from "./components/AccountSection.js";
-import { alchemyIntegration } from "./alchemyIntegration.js";
+import { addNewTransfers } from "../shared/wallet-transfers.js";
 import { actions as accountsActions } from "document-models/accounts";
+import { isAccountsDocument } from "document-models/accounts";
+import { isExpenseReportDocument } from "document-models/expense-report";
 import { actions as expenseReportActions } from "document-models/expense-report";
 
 type ViewMode = "list" | "add" | "edit";
@@ -94,52 +97,33 @@ export default function Editor() {
     const documentId = document.header.id;
 
     try {
-      // Step 1: Find and remove references from Accounts documents
-      const accountsDocs =
-        allDocuments?.filter(
-          (doc: any) => doc.header.documentType === "powerhouse/accounts",
-        ) || [];
-
-      for (const accountsDoc of accountsDocs) {
-        const state = accountsDoc.state as any;
-        const accounts = (state?.global?.accounts || []) as any[];
-        const accountsToUpdate = accounts.filter(
-          (acc: any) => acc.accountTransactionsId === documentId,
-        );
-
-        if (accountsToUpdate.length > 0) {
-          const updateActions = accountsToUpdate.map((acc: any) =>
+      for (const { header, state } of (allDocuments ?? []).filter(
+        isAccountsDocument,
+      )) {
+        const changes = state.global.accounts
+          .filter((account) => account.accountTransactionsId === documentId)
+          .map((account) =>
             accountsActions.updateAccount({
-              id: acc.id,
+              id: account.id,
               accountTransactionsId: null,
             }),
           );
-          await dispatchActions(updateActions, accountsDoc.header.id);
-        }
+        if (changes.length > 0) await dispatchActions(changes, header.id);
       }
-
-      // Step 2: Find and remove references from Expense Report documents
-      const expenseReportDocs =
-        allDocuments?.filter(
-          (doc: any) => doc.header.documentType === "powerhouse/expense-report",
-        ) || [];
-
-      for (const expenseReportDoc of expenseReportDocs) {
-        const state = expenseReportDoc.state as any;
-        const wallets = (state?.global?.wallets || []) as any[];
-        const walletsToUpdate = wallets.filter(
-          (wallet: any) => wallet.accountTransactionsDocumentId === documentId,
+      for (const { header, state } of (allDocuments ?? []).filter(
+        isExpenseReportDocument,
+      )) {
+        const changes = state.global.wallets.flatMap((wallet) =>
+          wallet.wallet && wallet.accountTransactionsDocumentId === documentId
+            ? [
+                expenseReportActions.updateWallet({
+                  address: wallet.wallet,
+                  accountTransactionsDocumentId: null,
+                }),
+              ]
+            : [],
         );
-
-        if (walletsToUpdate.length > 0) {
-          const updateActions = walletsToUpdate.map((wallet: any) =>
-            expenseReportActions.updateWallet({
-              address: wallet.wallet,
-              accountTransactionsDocumentId: null,
-            }),
-          );
-          await dispatchActions(updateActions, expenseReportDoc.header.id);
-        }
+        if (changes.length > 0) await dispatchActions(changes, header.id);
       }
 
       // Step 3: Note about Snapshot Reports
@@ -158,8 +142,9 @@ export default function Editor() {
       setSelectedNode(parentFolder?.id);
     } catch (error) {
       console.error("Error deleting account transactions document:", error);
-      alert(
+      toast(
         `Failed to delete document: ${error instanceof Error ? error.message : "Unknown error"}`,
+        { type: "error" },
       );
     } finally {
       setIsDeleting(false);
@@ -167,186 +152,27 @@ export default function Editor() {
   }
 
   async function handleFetchTransactions() {
-    const account = document.state.global.account;
-    if (!account?.account) {
-      alert("Please set an account address first");
+    const { account, transactions } = document.state.global;
+    if (!account.account) {
+      toast("Set the account's address first", { type: "warning" });
       return;
     }
-
-    // Determine last fetched block to request only newer transactions
-    const existingTransactions = document.state.global.transactions || [];
-    const lastBlockNumber = existingTransactions.reduce(
-      (max: number, tx: any) => {
-        const bn =
-          typeof tx.blockNumber === "number" ? tx.blockNumber : -Infinity;
-        return bn > max ? bn : max;
-      },
-      -Infinity,
-    );
-    const fromBlock =
-      Number.isFinite(lastBlockNumber) && lastBlockNumber >= 0
-        ? `0x${(lastBlockNumber + 1).toString(16)}`
-        : undefined;
-
     setIsLoadingTransactions(true);
     try {
-      // Try the new method first (when reactor is updated)
-      try {
-        const result = await alchemyIntegration.getTransactionsFromAlchemy(
-          account.account,
-          fromBlock,
-        );
-
-        if (result.success) {
-          // Check if there are any transactions returned
-          if (!result.transactions || result.transactions.length === 0) {
-            alert(
-              "No new transactions found. All transactions are up to date.",
-            );
-            return;
-          }
-
-          // Create a set of existing transaction keys for deduplication
-          // Use txHash + blockNumber + token + counterParty + amount as unique identifier
-          // Note: Multiple ERC20 transfers can share the same txHash and blockNumber, so we include amount
-          const existingTxKeys = new Set(
-            existingTransactions.map((tx: any) => {
-              const txHash = tx.details?.txHash || tx.txHash || "";
-              const blockNumber =
-                tx.details?.blockNumber || tx.blockNumber || "";
-              const token = tx.details?.token || tx.token || "";
-              const counterParty = tx.counterParty || "";
-              // Include amount to handle multiple transfers in same transaction
-              const amount = tx.amount;
-              const amountStr =
-                typeof amount === "object" && amount?.value && amount?.unit
-                  ? `${amount.value}-${amount.unit}`
-                  : typeof amount === "string"
-                    ? amount
-                    : "";
-              return `${txHash}-${blockNumber}-${token}-${counterParty}-${amountStr}`;
-            }),
-          );
-
-          // Add only new transactions that don't already exist
-          let addedCount = 0;
-          let skippedCount = 0;
-          for (const txData of result.transactions) {
-            // Handle amount - it might come as string or object
-            let amount;
-            if (typeof txData.amount === "string") {
-              // Parse amount string back to object format (e.g., "10.5 ETH" -> {value: "10.5", unit: "ETH"})
-              const amountParts = txData.amount.split(" ");
-              amount = {
-                value: amountParts[0] || "0",
-                unit: amountParts[1] || txData.token,
-              };
-            } else if (
-              typeof txData.amount === "object" &&
-              txData.amount &&
-              "value" in txData.amount &&
-              "unit" in txData.amount
-            ) {
-              // Amount is already in the correct object format
-              amount = txData.amount;
-            } else {
-              // Fallback - create amount from token
-              amount = {
-                value: "0",
-                unit: txData.token,
-              };
-            }
-
-            // Validation - ensure we have required fields before adding
-            if (!txData.direction) {
-              console.error(
-                `[Editor] Skipping transaction with undefined direction:`,
-                txData,
-              );
-              skippedCount++;
-              continue;
-            }
-            if (!txData.from || !txData.to) {
-              console.error(
-                `[Editor] Skipping transaction with undefined from/to:`,
-                {
-                  hash: txData.txHash,
-                  from: txData.from,
-                  to: txData.to,
-                  direction: txData.direction,
-                },
-              );
-              skippedCount++;
-              continue;
-            }
-            // Dispatch transaction - reducer will prevent duplicates based on uniqueId
-            // If uniqueId already exists, the reducer will throw an error which is stored in the operation
-            dispatch(
-              addTransaction({
-                id: generateId(),
-                counterParty: txData.counterParty,
-                amount: amount,
-                datetime: txData.datetime,
-                txHash: txData.txHash,
-                token: txData.token,
-                blockNumber: txData.blockNumber,
-                uniqueId: txData.uniqueId || null,
-                accountingPeriod: txData.accountingPeriod,
-                direction:
-                  (txData.direction as "INFLOW" | "OUTFLOW") || "OUTFLOW", // Use direction from Alchemy data or default to OUTFLOW
-                budget: null, // No budget assigned initially
-              }),
-            );
-            addedCount++;
-          }
-
-          // Show appropriate message based on results
-          if (addedCount === 0) {
-            if (skippedCount > 0) {
-              alert(
-                `No new transactions found. All ${skippedCount} transaction(s) already exist in the document.`,
-              );
-            } else {
-              alert(
-                "No new transactions found. All transactions are up to date.",
-              );
-            }
-          } else {
-            const message =
-              skippedCount > 0
-                ? `Successfully added ${addedCount} new transaction(s) from Alchemy (${skippedCount} skipped - already exist or validation errors)`
-                : `Successfully added ${addedCount} new transaction(s) from Alchemy`;
-            alert(message);
-          }
-          return;
-        } else {
-          throw new Error(
-            result.message || "Failed to fetch transactions from Alchemy",
-          );
-        }
-      } catch (error) {
-        const errorMessage =
-          error instanceof Error ? error.message : "Unknown error";
-
-        // If the new mutation doesn't exist, provide helpful message
-        if (
-          errorMessage.includes("400") ||
-          errorMessage.includes("Cannot query field")
-        ) {
-          alert(
-            "The transaction fetching feature requires a reactor restart to work. Please restart the reactor (ph vetra) and try again.",
-          );
-          return;
-        }
-
-        // Re-throw other errors
-        throw error;
-      }
-    } catch (error) {
-      console.error("Error fetching transactions:", error);
-      alert(
-        `Error fetching transactions: ${error instanceof Error ? error.message : "Unknown error"}`,
+      const added = await addNewTransfers(
+        selectedDrive?.header.id ?? "",
+        document.header.id,
+        account.account,
+        { transactions },
       );
+      toast(
+        added > 0 ? `Added ${added} new transactions` : "No new transactions",
+        { type: "success" },
+      );
+    } catch (error) {
+      toast(error instanceof Error ? error.message : String(error), {
+        type: "error",
+      });
     } finally {
       setIsLoadingTransactions(false);
     }

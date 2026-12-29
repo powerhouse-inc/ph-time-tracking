@@ -260,4 +260,23 @@ describe("Timesheet tracking reducers", () => {
     doc = reducer(doc, deleteEntry({ id: "nope" }));
     expect(lastError(doc)).toBe("Entry not found");
   });
+
+  it("takes the project off an entry, and leaves it when not named", () => {
+    let doc = reducer(
+      utils.createDocument(),
+      addEntry({
+        id: "e1",
+        description: "Coding",
+        projectId: "p1",
+        start: "2026-06-13T09:00:00.000Z",
+        end: "2026-06-13T10:00:00.000Z",
+        billable: true,
+        tags: [],
+      }),
+    );
+    doc = reducer(doc, updateEntry({ id: "e1", description: "Review" }));
+    expect(doc.state.global.entries[0].projectId).toBe("p1");
+    doc = reducer(doc, updateEntry({ id: "e1", projectId: null }));
+    expect(doc.state.global.entries[0].projectId).toBeNull();
+  });
 });

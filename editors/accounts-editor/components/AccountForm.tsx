@@ -3,7 +3,6 @@ import { Button } from "@powerhousedao/document-engineering";
 import { Tooltip, TooltipProvider } from "@powerhousedao/design-system/ui";
 import { toast } from "@powerhousedao/design-system/connect/toast";
 import { Info } from "lucide-react";
-import { isValidEthereumAddress } from "../../../scripts/alchemy/alchemyHelpers.js";
 import type {
   AccountEntry,
   AccountTypeInput,
@@ -44,7 +43,7 @@ export function AccountForm({ account, onSubmit, onCancel }: AccountFormProps) {
       setAccountError("Account address is required");
       return false;
     }
-    if (!isValidEthereumAddress(address.trim())) {
+    if (!/^0x[0-9a-f]{40}$/i.test(address.trim())) {
       setAccountError(
         "Invalid Ethereum address format. Must be 0x followed by 40 hexadecimal characters.",
       );

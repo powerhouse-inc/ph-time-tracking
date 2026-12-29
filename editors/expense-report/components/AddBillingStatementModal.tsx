@@ -5,33 +5,32 @@ import {
   useSelectedDrive,
   isFileNodeKind,
 } from "@powerhousedao/reactor-browser";
-import type { FileNode } from "document-drive";
-import { generateId } from "document-model";
+import type { FileNode } from "@powerhousedao/shared/document-drive";
 import { X, FileText, Check } from "lucide-react";
-import type { LineItemGroup } from "document-models/expense-report";
-import type { BillingStatementLineItem } from "document-models/billing-statement";
+import type { LineItemGroup, Wallet } from "document-models/expense-report";
+import { isBillingStatementDocument } from "document-models/billing-statement";
+import { syncActions, type Dispatch } from "../actuals.js";
 import { actions } from "document-models/expense-report";
 
 interface AddBillingStatementModalProps {
   isOpen: boolean;
   onClose: () => void;
-  walletAddress: string;
-  dispatch: any;
+  wallet: Wallet;
+  dispatch: Dispatch;
   groups: LineItemGroup[];
   /** The Payments folder ID to filter billing statements by. If not provided, shows all billing statements in the drive. */
   paymentsFolderId?: string | null;
 }
 
-// Mapping of fusion labels to group IDs
-
 export function AddBillingStatementModal({
   isOpen,
   onClose,
-  walletAddress,
+  wallet,
   dispatch,
   groups,
   paymentsFolderId,
 }: AddBillingStatementModalProps) {
+  const walletAddress = wallet.wallet ?? "";
   const documents = useDocumentsInSelectedDrive();
   const [driveDocument] = useSelectedDrive();
   const [selectedStatements, setSelectedStatements] = useState<Set<string>>(
@@ -39,27 +38,10 @@ export function AddBillingStatementModal({
   );
   const [searchTerm, setSearchTerm] = useState("");
 
-  // Get already added billing statement IDs for this wallet from documents
-  const existingBillingStatementIds = useMemo(() => {
-    if (!documents) return new Set<string>();
-
-    const expenseReports = documents.filter(
-      (doc: any) => doc.header.documentType === "powerhouse/expense-report",
-    );
-
-    const ids = new Set<string>();
-    expenseReports.forEach((doc: any) => {
-      const wallets = doc.state?.global?.wallets || [];
-      const wallet = wallets.find((w: any) => w.wallet === walletAddress);
-      if (wallet?.billingStatements) {
-        wallet.billingStatements.forEach((id: string) => {
-          if (id) ids.add(id);
-        });
-      }
-    });
-
-    return ids;
-  }, [documents, walletAddress]);
+  const existingBillingStatementIds = useMemo(
+    () => new Set(wallet.billingStatements ?? []),
+    [wallet.billingStatements],
+  );
 
   // Get billing statement documents from the drive, filtered by the Payments folder
   const billingStatements = useMemo(() => {
@@ -71,11 +53,8 @@ export function AddBillingStatementModal({
     // If we have a payments folder ID, filter billing statements to only those in that folder
     // Otherwise, show all billing statements (fallback for editors used outside contributor billing)
     return documents
-      .filter((doc: any) => {
-        if (doc.header.documentType !== "powerhouse/billing-statement") {
-          return false;
-        }
-
+      .filter(isBillingStatementDocument)
+      .filter((doc) => {
         // If we have a payments folder, only include billing statements in that folder
         if (paymentsFolderId) {
           const fileNode = nodes.find(
@@ -88,7 +67,7 @@ export function AddBillingStatementModal({
         // Fallback: include all billing statements if no payments folder context
         return true;
       })
-      .map((doc: any) => ({
+      .map((doc) => ({
         id: doc.header.id,
         name: doc.header.name,
         document: doc, // Full document with state
@@ -130,20 +109,6 @@ export function AddBillingStatementModal({
     }).format(value);
   };
 
-  // Map billing statement line item tag to expense report group
-  const mapTagToGroup = (lineItem: BillingStatementLineItem): string | null => {
-    // Find expense-account tag
-    const expenseAccountTag = lineItem.lineItemTag?.find(
-      (tag) => tag.dimension === "expense-account",
-    );
-
-    if (!expenseAccountTag || !expenseAccountTag.label) return null;
-
-    // Find matching group by label
-    const group = groups.find((g) => g.label === expenseAccountTag.label);
-    return group ? group.id : null;
-  };
-
   // Add selected billing statements to wallet
   const handleAddStatements = () => {
     if (selectedStatements.size === 0) return;
@@ -158,76 +123,18 @@ export function AddBillingStatementModal({
       );
     });
 
-    // Aggregate line items by category across all selected billing statements
-    const categoryAggregation = new Map<
-      string,
+    // Its lines then follow from every statement the wallet has.
+    syncActions(
       {
-        groupId: string | null;
-        groupLabel: string;
-        budget: number;
-        actuals: number;
-        forecast: number;
-        payments: number;
-      }
-    >();
-
-    selectedStatements.forEach((statementId) => {
-      const statement = billingStatements.find((s) => s.id === statementId);
-      if (!statement || !statement.document) return;
-
-      console.log("Statement document:", statement.document);
-
-      // Extract line items from billing statement
-      const billingState = statement.document;
-      const lineItems = billingState.state?.global?.lineItems || [];
-
-      console.log("Line items found:", lineItems.length, lineItems);
-
-      // Aggregate line items by category
-      lineItems.forEach((billingLineItem: BillingStatementLineItem) => {
-        const groupId = mapTagToGroup(billingLineItem);
-        const categoryKey = groupId || "uncategorized";
-
-        const existing = categoryAggregation.get(categoryKey);
-
-        if (existing) {
-          // Aggregate values for the same category
-          existing.actuals += billingLineItem.totalPriceCash || 0;
-        } else {
-          // Create new category entry
-          const group = groups.find((g) => g.id === groupId);
-          categoryAggregation.set(categoryKey, {
-            groupId: groupId,
-            groupLabel: group?.label || "Uncategorized",
-            budget: 0,
-            actuals: billingLineItem.totalPriceCash || 0,
-            forecast: 0,
-            payments: 0,
-          });
-        }
-      });
-    });
-
-    // Now add aggregated line items to wallet
-    categoryAggregation.forEach((aggregatedItem) => {
-      const expenseLineItem = {
-        id: generateId(),
-        label: aggregatedItem.groupLabel,
-        group: aggregatedItem.groupId,
-        budget: aggregatedItem.budget,
-        actuals: aggregatedItem.actuals,
-        forecast: aggregatedItem.forecast,
-        payments: aggregatedItem.payments,
-        comments: null,
-      };
-
-      dispatch(
-        actions.addLineItem({
-          wallet: walletAddress,
-          lineItem: expenseLineItem,
-        }),
-      );
-    });
+        ...wallet,
+        billingStatements: [
+          ...(wallet.billingStatements ?? []),
+          ...selectedStatements,
+        ],
+      },
+      (documents ?? []).filter(isBillingStatementDocument),
+      groups,
+    ).forEach((action) => dispatch(action));
 
     onClose();
   };

@@ -1,7 +1,7 @@
 import { Tag, Plus, Trash2 } from "lucide-react";
 import { Select } from "@powerhousedao/document-engineering";
-import { InputField } from "../../invoice/components/inputField.js";
-import { NumberForm } from "../../invoice/components/numberForm.js";
+import { InputField } from "../../shared/fields/inputField.js";
+import { NumberForm } from "../../shared/fields/numberForm.js";
 import {
   actions,
   type BillingStatementAction,
@@ -9,10 +9,9 @@ import {
   type BillingStatementUnitInput,
 } from "document-models/billing-statement";
 import { useState, useRef, useEffect } from "react";
-import { formatNumber } from "../../invoice/lineItems.js";
+import { formatNumber } from "../../shared/format-number.js";
 import { LineItemTagsTable } from "../lineItemTags/lineItemTags.js";
 import { generateId } from "document-model";
-import { useOperationalHubSubteams } from "../../hooks/useOperationalHubSubteams.js";
 
 const initialLineItem: LocalLineItemDraft = {
   description: "",
@@ -20,18 +19,6 @@ const initialLineItem: LocalLineItemDraft = {
   quantity: "",
   unitPriceCash: "",
   unitPricePwt: "",
-};
-
-type BillingStatementLineItem = {
-  id: string;
-  description: string;
-  unit: BillingStatementUnitInput;
-  quantity: number;
-  unitPriceCash: number;
-  unitPricePwt: number;
-  totalPriceCash: number;
-  totalPricePwt: number;
-  // other fields (e.g., tags) exist but are not needed here
 };
 
 type LocalLineItemDraft = {
@@ -48,7 +35,6 @@ const LineItemsTable = (props: {
   dispatch: React.Dispatch<BillingStatementAction>;
 }) => {
   const { state, dispatch } = props;
-  const { budgetOptions } = useOperationalHubSubteams();
   const [editingRow, setEditingRow] = useState<number | null>(null);
   const [localLineItem, setLocalLineItem] =
     useState<LocalLineItemDraft>(initialLineItem);
@@ -57,37 +43,6 @@ const LineItemsTable = (props: {
   const [newLineItem, setNewLineItem] =
     useState<LocalLineItemDraft>(initialLineItem);
   const tableRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      // Check if the click is on a select menu or its dropdown
-      const target = event.target as HTMLElement;
-      const isSelectMenu =
-        target.closest('[role="listbox"]') || target.closest('[role="option"]');
-
-      // Check if clicking on buttons (save/cancel)
-      const isButton = target.closest("button");
-
-      if (
-        tableRef.current &&
-        !tableRef.current.contains(event.target as Node) &&
-        !isSelectMenu &&
-        !isButton
-      ) {
-        // Save changes before clearing the editing state
-        if (editingRow !== null) {
-          handleSave();
-        }
-        if (isAddingNew) {
-          handleCancelAdd();
-        }
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [editingRow, localLineItem, isAddingNew, newLineItem]);
 
   const units: Array<{ label: string; value: BillingStatementUnitInput }> = [
     { label: "Minute", value: "MINUTE" },
@@ -107,8 +62,9 @@ const LineItemsTable = (props: {
       if (regex.test(stringValue) || stringValue === "-") {
         setLocalLineItem((prev) => ({ ...prev, [field]: value }));
       }
+    } else {
+      setLocalLineItem((prev) => ({ ...prev, [field]: value }));
     }
-    setLocalLineItem((prev) => ({ ...prev, [field]: value }));
   };
 
   const handleSave = () => {
@@ -128,8 +84,8 @@ const LineItemsTable = (props: {
 
       // Get the original line item
       const originalItem = state.lineItems.find(
-        (item: any) => item.id === localLineItem.id,
-      ) as BillingStatementLineItem | undefined;
+        (item) => item.id === localLineItem.id,
+      );
 
       // Check if any values have actually changed
       const hasChanges =
@@ -227,13 +183,43 @@ const LineItemsTable = (props: {
     dispatch(actions.deleteLineItem({ id }));
   };
 
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      // Check if the click is on a select menu or its dropdown
+      const target = event.target as HTMLElement;
+      const isSelectMenu =
+        target.closest('[role="listbox"]') || target.closest('[role="option"]');
+
+      // Check if clicking on buttons (save/cancel)
+      const isButton = target.closest("button");
+
+      if (
+        tableRef.current &&
+        !tableRef.current.contains(event.target as Node) &&
+        !isSelectMenu &&
+        !isButton
+      ) {
+        // Save changes before clearing the editing state
+        if (editingRow !== null) {
+          handleSave();
+        }
+        if (isAddingNew) {
+          handleCancelAdd();
+        }
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  });
+
   if (showTagTable) {
     return (
       <LineItemTagsTable
-        lineItems={state.lineItems as unknown as any}
+        lineItems={state.lineItems}
         onClose={() => setShowTagTable(false)}
         dispatch={dispatch}
-        budgetOptions={budgetOptions.length > 0 ? budgetOptions : undefined}
       />
     );
   }
@@ -301,7 +287,7 @@ const LineItemsTable = (props: {
                 </tr>
               </thead>
               <tbody className="text-slate-700">
-                {state.lineItems.map((item: any, idx: number) =>
+                {state.lineItems.map((item, idx) =>
                   editingRow === idx ? (
                     <tr
                       key={item.id}

@@ -1,7 +1,12 @@
 {
   "name": "ph-operations",
-  "version": "1.1.0",
+  "version": "1.1.1",
+  "description": "Operations: time tracking and the back office around it, for Powerhouse Connect.",
   "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/powerhouse-inc/ph-operations.git"
+  },
   "files": [
     "/dist"
   ],
@@ -73,7 +78,7 @@
     "lint:fix": "ph-cli generate connect-routes && oxlint --type-aware --type-check --fix",
     "tsc": "ph-cli generate connect-routes && tsc && tsc -p hosts",
     "tsc:watch": "tsc --watch",
-    "check-circular-imports": "npx dpdm -T ./index.ts",
+    "check-circular-imports": "bunx dpdm -T ./index.ts",
     "generate": "ph-cli generate",
     "connect": "ph-cli run connect",
     "build": "ph-cli build",
@@ -83,10 +88,14 @@
     "format:check": "oxfmt --check",
     "mcp": "ph-cli mcp"
   },
+  "dependencies": {
+    "@powerhousedao/invoice": "2.0.19",
+    "@powerhousedao/knowledge-note": "1.0.73",
+    "@react-pdf/renderer": "^4.5.1",
+    "lucide-react": "^0.560.0",
+    "tailwind-merge": "^3.6.0"
+  },
   "devDependencies": {
-    "@electric-sql/pglite": "0.3.15",
-    "@electric-sql/pglite-tools": "0.2.20",
-    "@powerhousedao/builder-profile": "^1.0.8",
     "@powerhousedao/clint": "6.3.18",
     "@powerhousedao/connect": "6.3.18",
     "@powerhousedao/connect-core": "6.3.18",
@@ -101,7 +110,6 @@
     "@powerhousedao/shared": "6.3.18",
     "@powerhousedao/switchboard": "6.3.18",
     "@powerhousedao/vetra-studio": "6.3.18",
-    "@react-pdf/renderer": "^4.5.1",
     "@tailwindcss/cli": "^4.1.18",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/react-router": "1.170.41",
@@ -111,33 +119,29 @@
     "@vitejs/plugin-react": "^6.0.1",
     "@vitest/coverage-v8": "5.0.3",
     "date-fns": "4.3.0",
-    "document-drive": "5.3.6",
     "document-model": "6.3.18",
     "graphql": "16.12.0",
-    "graphql-tag": "2.12.6",
     "kysely": "0.28.16",
-    "lucide-react": "^0.560.0",
     "oxfmt": "0.68.0",
     "oxlint": "1.83.0",
     "oxlint-tsgolint": "7.0.2001",
     "react": "19.2.6",
     "react-dom": "19.2.6",
     "rolldown": "1.2.19",
-    "tailwind-merge": "^3.6.0",
     "tailwindcss": "^4.1.16",
     "typescript": "~7.0.2",
     "vite": "8.3.8",
     "vite-tsconfig-paths": "6.1.1",
     "vitest": "5.0.3",
-    "world-countries": "^5.1.0",
     "zod": "4.6.5"
   },
   "peerDependencies": {
-    "@powerhousedao/connect-core": "6.3.18",
-    "@powerhousedao/reactor-api": "6.3.18",
-    "@powerhousedao/reactor-browser": "6.3.18",
+    "@powerhousedao/connect-core": "~6.3.0",
+    "@powerhousedao/reactor-api": "~6.3.0",
+    "@powerhousedao/reactor-browser": "~6.3.0",
+    "@powerhousedao/shared": "~6.3.0",
     "@tanstack/react-router": "^1.170.41",
-    "document-model": "6.3.18",
+    "document-model": "~6.3.0",
     "graphql": "^16",
     "graphql-tag": "^2",
     "kysely": "^0.28",
@@ -171,9 +175,5 @@
     "keccak",
     "protobufjs",
     "utf-8-validate"
-  ],
-  "dependencies": {
-    "@powerhousedao/invoice": "2.0.19",
-    "@powerhousedao/knowledge-note": "1.0.73"
-  }
+  ]
 }

@@ -270,4 +270,37 @@ describe("Leads operations", () => {
     );
     expect(doc.state.global.leads[0].clientId).toBe("client-2");
   });
+
+  it("takes details off a lead when they are given as null, and keeps a value of 0", () => {
+    let doc = reducer(
+      utils.createDocument(),
+      addLead({
+        id: "lead-1",
+        name: "Ada",
+        company: "Engines",
+        email: "ada@example.com",
+        owner: "sam",
+        estimatedValue: 500,
+        createdAt: T0,
+      }),
+    );
+    doc = reducer(
+      doc,
+      updateLead({
+        id: "lead-1",
+        company: null,
+        email: null,
+        owner: null,
+        estimatedValue: 0,
+        updatedAt: T1,
+      }),
+    );
+    expect(doc.state.global.leads[0]).toMatchObject({
+      name: "Ada",
+      company: null,
+      email: null,
+      owner: null,
+      estimatedValue: 0,
+    });
+  });
 });

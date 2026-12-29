@@ -222,4 +222,81 @@ describe("TimetrackingWorkspace management reducers", () => {
     doc = reducer(doc, archiveMember({ id: "nope" }));
     expect(lastError(doc)).toBe("Member not found");
   });
+
+  describe("details that can be taken away again", () => {
+    const start = () => {
+      let doc = utils.createDocument();
+      doc = reducer(doc, addClient({ id: "c1", name: "Acme" }));
+      doc = reducer(
+        doc,
+        addProject({
+          id: "p1",
+          name: "Website",
+          color: "#ff0080",
+          clientId: "c1",
+          billable: true,
+          hourlyRate: 120,
+        }),
+      );
+      return doc;
+    };
+
+    it("takes a client and a rate off a project, and leaves them when not named", () => {
+      let doc = reducer(start(), updateProject({ id: "p1", name: "Site" }));
+      expect(doc.state.global.projects[0]).toMatchObject({
+        clientId: "c1",
+        hourlyRate: 120,
+      });
+      doc = reducer(
+        doc,
+        updateProject({ id: "p1", clientId: null, hourlyRate: null }),
+      );
+      expect(doc.state.global.projects[0]).toMatchObject({
+        clientId: null,
+        hourlyRate: null,
+      });
+    });
+
+    it("links a project to a scope of work and unlinks it", () => {
+      let doc = reducer(
+        start(),
+        updateProject({ id: "p1", sowProjectId: "s1" }),
+      );
+      expect(doc.state.global.projects[0].sowProjectId).toBe("s1");
+      doc = reducer(doc, updateProject({ id: "p1", sowProjectId: null }));
+      expect(doc.state.global.projects[0].sowProjectId).toBeNull();
+    });
+
+    it("brings an archived client and project back", () => {
+      let doc = reducer(start(), archiveProject({ id: "p1" }));
+      doc = reducer(doc, archiveClient({ id: "c1" }));
+      doc = reducer(doc, updateProject({ id: "p1", status: "ACTIVE" }));
+      doc = reducer(doc, updateClient({ id: "c1", status: "ACTIVE" }));
+      expect(doc.state.global.projects[0].status).toBe("ACTIVE");
+      expect(doc.state.global.clients[0].status).toBe("ACTIVE");
+    });
+
+    it("sees one address in two spellings as the same person", () => {
+      const lower = "0x00000000000000000000000000000000000000ab";
+      const upper = "0x00000000000000000000000000000000000000AB";
+      let doc = utils.createDocument();
+      doc = reducer(
+        doc,
+        addMember({ id: "m1", name: "Ada", address: lower, role: "ADMIN" }),
+      );
+      doc = reducer(
+        doc,
+        addMember({ id: "m2", name: "Eve", address: upper, role: "MEMBER" }),
+      );
+      expect(lastError(doc)).toBeTruthy();
+      expect(doc.state.global.members).toHaveLength(1);
+
+      doc = reducer(doc, addMember({ id: "m3", name: "Bo", role: "MEMBER" }));
+      doc = reducer(doc, updateMember({ id: "m3", address: upper }));
+      expect(lastError(doc)).toBeTruthy();
+      expect(doc.state.global.members[1].address).toBeNull();
+      doc = reducer(doc, updateMember({ id: "m1", address: null }));
+      expect(doc.state.global.members[0].address).toBeNull();
+    });
+  });
 });

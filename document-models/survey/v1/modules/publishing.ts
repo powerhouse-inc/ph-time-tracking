@@ -40,6 +40,7 @@ export const surveyPublishing = surveyModel.module("publishing", {
     reopenSurvey: scopes.global({
       description: "Reopen a closed survey.",
       input: ReopenSurveyInput,
+      errors: [CannotPublishTemplateError],
       reduce(state, _input, { action }) {
         if (state.kind === "TEMPLATE") {
           throw new CannotPublishTemplateError("Templates cannot be published");

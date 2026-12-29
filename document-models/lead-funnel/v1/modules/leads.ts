@@ -36,7 +36,7 @@ export const leadFunnelLeads = leadFunnelModel.module("leads", {
           source: action.input.source || "OTHER",
           stage: "NEW",
           priority: action.input.priority || "MEDIUM",
-          estimatedValue: action.input.estimatedValue || null,
+          estimatedValue: action.input.estimatedValue ?? null,
           owner: action.input.owner || null,
           score: action.input.score ?? 0,
           tags: action.input.tags || [],
@@ -59,18 +59,25 @@ export const leadFunnelLeads = leadFunnelModel.module("leads", {
           );
         }
         if (action.input.name) lead.name = action.input.name;
-        if (action.input.company) lead.company = action.input.company;
-        if (action.input.clientId) lead.clientId = action.input.clientId;
-        if (action.input.email) lead.email = action.input.email;
-        if (action.input.phone) lead.phone = action.input.phone;
+        // A detail given as null is taken away; one left out stays.
+        if (action.input.company !== undefined)
+          lead.company = action.input.company || null;
+        if (action.input.clientId !== undefined)
+          lead.clientId = action.input.clientId || null;
+        if (action.input.email !== undefined)
+          lead.email = action.input.email || null;
+        if (action.input.phone !== undefined)
+          lead.phone = action.input.phone || null;
         if (action.input.source) lead.source = action.input.source;
         if (action.input.priority) lead.priority = action.input.priority;
-        if (action.input.estimatedValue)
+        if (action.input.estimatedValue !== undefined)
           lead.estimatedValue = action.input.estimatedValue;
-        if (action.input.owner) lead.owner = action.input.owner;
+        if (action.input.owner !== undefined)
+          lead.owner = action.input.owner || null;
         if (action.input.score !== undefined && action.input.score !== null)
           lead.score = action.input.score;
-        if (action.input.notes) lead.notes = action.input.notes;
+        if (action.input.notes !== undefined)
+          lead.notes = action.input.notes || null;
         lead.updatedAt = action.input.updatedAt;
       },
     }),

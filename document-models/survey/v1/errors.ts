@@ -38,3 +38,8 @@ export const ResponseNotFoundError = ph.error("ResponseNotFoundError", {
   code: "RESPONSE_NOT_FOUND",
   description: "The referenced response does not exist.",
 });
+
+export const DuplicateResponseError = ph.error("DuplicateResponseError", {
+  code: "DUPLICATE_RESPONSE",
+  description: "A response with this id was already added.",
+});

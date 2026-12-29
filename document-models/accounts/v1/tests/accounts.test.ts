@@ -1,6 +1,4 @@
-import type {
-  AddAccountInput,
-} from "document-models/accounts/v1";
+import type { AddAccountInput } from "document-models/accounts/v1";
 import {
   addAccount,
   deleteAccount,

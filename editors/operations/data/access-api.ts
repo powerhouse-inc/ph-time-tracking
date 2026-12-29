@@ -1,0 +1,81 @@
+/** Asks the drive's server whether the person may open and change it. */
+import { ambientRenownTokenProvider } from "@powerhousedao/reactor-browser";
+import {
+  mayChange,
+  probeVerdict,
+  readAnswer,
+  type Answer,
+  type Probe,
+} from "./access.js";
+
+type Reply = { status: number; body: unknown } | { failed: string };
+
+async function post(
+  url: string,
+  query: string,
+  variables: Record<string, unknown>,
+): Promise<Reply> {
+  let token: string | undefined;
+  try {
+    token = await ambientRenownTokenProvider();
+  } catch {
+    token = undefined;
+  }
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ query, variables }),
+    });
+    const body: unknown = await res.json().catch(() => null);
+    return { status: res.status, body };
+  } catch (error) {
+    return { failed: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+const unreachable = (failed: string) =>
+  `The server could not be reached (${failed}).`;
+
+/** Reads the drive itself: allowed, signed out, refused, or unreachable. */
+export async function probeDrive(
+  base: string,
+  driveId: string,
+): Promise<Probe> {
+  const reply = await post(
+    `${base}/graphql`,
+    `query Probe($id: String!) { document(idOrSlug: $id) { document { id } } }`,
+    { id: driveId },
+  );
+  return "failed" in reply
+    ? { kind: "unreachable", detail: unreachable(reply.failed) }
+    : probeVerdict(reply.status, reply.body);
+}
+
+async function auth<T>(
+  base: string,
+  query: string,
+  variables: Record<string, unknown>,
+): Promise<Answer<T>> {
+  const reply = await post(`${base}/graphql/auth`, query, variables);
+  return "failed" in reply
+    ? { error: unreachable(reply.failed) }
+    : (readAnswer(reply.status, reply.body) as Answer<T>);
+}
+
+/** Whether the person may change the drive: the server's own answer, as every write gets it. */
+export async function askMayChange(
+  base: string,
+  driveId: string,
+): Promise<boolean | undefined> {
+  return mayChange(
+    await auth(
+      base,
+      `query C($id: String!) { canExecuteOperation(documentIdOrSlug: $id, operationType: "ADD_FILE") }`,
+      { id: driveId },
+    ),
+  );
+}

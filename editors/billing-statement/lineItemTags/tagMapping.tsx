@@ -1,5 +1,4 @@
 import { type SelectOption } from "@powerhousedao/document-engineering/ui";
-import { type InvoiceTag } from "document-models/invoice";
 
 const billingTagMapping = [
   { fusion: "Budget", xero: "200 - Grants from Maker DAO" },
@@ -128,24 +127,3 @@ export const budgetOptions: SelectOption[] = [
   { label: "Powerhouse", value: "PH-001" },
   { label: "Jetstream", value: "JTS-001" },
 ];
-
-export const mapTags = (lineItemTags: InvoiceTag[]) => {
-  if (lineItemTags.length === 0) return [];
-  const tags = lineItemTags.map((tag) => {
-    const mapping = billingTagMapping.find(
-      (mapping) => mapping.xero === tag.label,
-    );
-    const fusionLabel = fusionLabelToValue[mapping?.fusion || ""];
-    if (mapping && fusionLabel) {
-      return {
-        dimension: "expense-account",
-        value: fusionLabel,
-        label: mapping.fusion,
-      };
-    }
-    if (tag.dimension === "accounting-period") {
-      return tag;
-    }
-  });
-  return tags;
-};

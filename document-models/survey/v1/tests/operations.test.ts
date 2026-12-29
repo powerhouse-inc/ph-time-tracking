@@ -504,4 +504,16 @@ describe("responses operations", () => {
     doc = reducer(doc, deleteResponse({ id: MISSING }));
     expect(lastError(doc)).toContain("not found");
   });
+
+  it("takes a response once, however often it is sent", () => {
+    const response = {
+      id: R1,
+      submittedAt: "2026-07-17T10:00:00.000Z",
+      answers: [{ questionId: Q_TEXT, text: "hi" }],
+    };
+    let doc = reducer(openSurvey(), addResponse(response));
+    doc = reducer(doc, addResponse(response));
+    expect(lastError(doc)).toBeTruthy();
+    expect(doc.state.global.responses).toHaveLength(1);
+  });
 });

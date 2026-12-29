@@ -1,10 +1,10 @@
 {
   "name": "ph-operations",
-  "description": "",
-  "category": "",
+  "description": "Time tracking and the back office around it: projects, clients, sales, scopes of work, content, surveys, invoices and statements.",
+  "category": "Productivity",
   "publisher": {
-    "name": "",
-    "url": ""
+    "name": "Powerhouse",
+    "url": "https://powerhouse.inc"
   },
   "documentModels": [
     {
@@ -62,18 +62,8 @@
   ],
   "apps": [
     {
-      "id": "builder-team-admin",
-      "name": "Builder Team Admin",
-      "documentTypes": ["powerhouse/document-drive"]
-    },
-    {
-      "id": "contributor-billing-editor",
-      "name": "Contributor Billing",
-      "documentTypes": ["powerhouse/document-drive"]
-    },
-    {
-      "id": "tt-drive",
-      "name": "Timetracking — Team",
+      "id": "operations",
+      "name": "Operations",
       "documentTypes": ["powerhouse/document-drive"]
     }
   ],
@@ -109,24 +99,9 @@
       "documentTypes": ["powerhouse/expense-report"]
     },
     {
-      "id": "powerhouse-invoice-editor",
-      "name": "invoice",
-      "documentTypes": ["powerhouse/invoice"]
-    },
-    {
       "id": "lead-funnel-board",
       "name": "Lead Funnel Board",
       "documentTypes": ["crm/lead-funnel"]
-    },
-    {
-      "id": "operational-hub-profile-editor",
-      "name": "OperationalHubProfileEditor",
-      "documentTypes": ["powerhouse/operational-hub-profile"]
-    },
-    {
-      "id": "scope-of-work-editor",
-      "name": "Scope Of Work Editor",
-      "documentTypes": ["powerhouse/scopeofwork"]
     },
     {
       "id": "powerhouse-snapshot-report-editor",
@@ -134,16 +109,11 @@
       "documentTypes": ["powerhouse/snapshot-report"]
     }
   ],
-  "processors": [
-    {
-      "id": "timetracking-read",
-      "name": "timetracking-read"
-    }
-  ],
+  "processors": [],
   "subgraphs": [
     {
-      "id": "timetracking-read",
-      "name": "timetracking-read"
+      "id": "operations-api",
+      "name": "operations-api"
     }
   ],
   "config": []

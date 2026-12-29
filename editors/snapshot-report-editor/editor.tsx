@@ -1,3 +1,4 @@
+import { toast } from "@powerhousedao/design-system/connect/toast";
 import { generateId, setName } from "document-model";
 import { useState, useMemo, useEffect, useCallback } from "react";
 import {
@@ -17,12 +18,16 @@ import {
   addTransaction,
   setPeriodStart,
   setPeriodEnd,
+  type SnapshotAccount,
 } from "document-models/snapshot-report";
-import { SetOwner } from "./components/SetOwner.js";
 import { useSyncSnapshotAccount } from "./hooks/useSyncSnapshotAccount.js";
 import { formatBalance } from "./utils/balanceCalculations.js";
 import { calculateTransactionFlowInfo } from "./utils/flowTypeCalculations.js";
-import { actions as accountsActions } from "document-models/accounts";
+import {
+  actions as accountsActions,
+  isAccountsDocument,
+} from "document-models/accounts";
+import { isAccountTransactionsDocument } from "document-models/account-transactions";
 
 // Helper function to generate month options from January 2025 to current month
 function generateMonthOptions() {
@@ -72,6 +77,25 @@ function getMonthDateRange(yearMonth: string) {
 
 export default function Editor() {
   const [document, dispatch] = useSelectedSnapshotReportDocument();
+  if (!document) return <div className="p-6">Loading…</div>;
+  return (
+    <SnapshotReportEditor
+      key={document.header.id}
+      document={document}
+      dispatch={dispatch}
+    />
+  );
+}
+
+type Selected = ReturnType<typeof useSelectedSnapshotReportDocument>;
+
+function SnapshotReportEditor({
+  document,
+  dispatch,
+}: {
+  document: NonNullable<Selected[0]>;
+  dispatch: Selected[1];
+}) {
   const documentsInDrive = useDocumentsInSelectedDrive();
   const [isAccountPickerOpen, setIsAccountPickerOpen] = useState(false);
   const [selectedAccountIds, setSelectedAccountIds] = useState<Set<string>>(
@@ -86,26 +110,16 @@ export default function Editor() {
   const [isSyncingAll, setIsSyncingAll] = useState(false);
   const { syncAccount } = useSyncSnapshotAccount();
 
-  if (!document) {
-    return <div>Loading...</div>;
-  }
-
   const {
     reportName,
     startDate,
     endDate,
     snapshotAccounts,
     accountsDocumentId,
-    ownerIds,
     reportPeriodStart,
   } = document.state.global;
 
-  // Filter for Accounts documents
-  const accountsDocuments = documentsInDrive
-    ? documentsInDrive.filter(
-        (doc) => doc.header.documentType === "powerhouse/accounts",
-      )
-    : [];
+  const accountsDocuments = (documentsInDrive ?? []).filter(isAccountsDocument);
 
   // Find selected accounts document
   const selectedAccountsDoc = accountsDocuments.find(
@@ -113,9 +127,7 @@ export default function Editor() {
   );
 
   // Get available accounts from the selected Accounts document
-  const availableAccounts = selectedAccountsDoc
-    ? ((selectedAccountsDoc.state as any).global?.accounts as any[]) || []
-    : [];
+  const availableAccounts = selectedAccountsDoc?.state.global.accounts ?? [];
 
   // Get IDs of accounts already in the snapshot
   const existingAccountIds = new Set(
@@ -124,7 +136,7 @@ export default function Editor() {
 
   // Create a map of accountId to accountEntry for quick lookup
   const accountEntryMap = new Map(
-    availableAccounts.map((acc: any) => [acc.id, acc]),
+    availableAccounts.map((acc) => [acc.id, acc]),
   );
 
   // Local state for the selected period (before confirmation)
@@ -295,10 +307,11 @@ export default function Editor() {
   // reportPeriodStart/End are used for the reporting period label (e.g., "January 2025")
 
   // Handle sync for a single account
-  const handleSyncAccount = async (snapshotAccount: any) => {
+  const handleSyncAccount = async (snapshotAccount: SnapshotAccount) => {
     if (!startDate || !endDate) {
-      alert(
+      toast(
         "Please set the Snapshot Period (start and end dates) before syncing",
+        { type: "warning" },
       );
       return;
     }
@@ -332,12 +345,13 @@ export default function Editor() {
           );
         }
       } else {
-        alert(`Sync failed: ${result.message}`);
+        toast(`Sync failed: ${result.message}`, { type: "error" });
       }
     } catch (error) {
       console.error("Error syncing account:", error);
-      alert(
+      toast(
         `Error: ${error instanceof Error ? error.message : "Unknown error"}`,
+        { type: "error" },
       );
     } finally {
       setSyncingAccounts((prev) => {
@@ -351,8 +365,9 @@ export default function Editor() {
   // Handle sync all accounts - parallel with concurrency limit
   const handleSyncAll = async () => {
     if (!startDate || !endDate) {
-      alert(
+      toast(
         "Please set the Snapshot Period (start and end dates) before syncing",
+        { type: "warning" },
       );
       return;
     }
@@ -438,7 +453,7 @@ export default function Editor() {
 
   const handleOpenAccountPicker = () => {
     if (!accountsDocumentId) {
-      alert("Please select an Accounts document first");
+      toast("Please select an Accounts document first", { type: "warning" });
       return;
     }
     setIsAccountPickerOpen(true);
@@ -459,16 +474,17 @@ export default function Editor() {
     // Select all accounts that aren't already added to the snapshot
     const allAvailableAccountIds = new Set(
       availableAccounts
-        .filter((account: any) => !existingAccountIds.has(account.id))
-        .map((account: any) => account.id),
+        .filter((account) => !existingAccountIds.has(account.id))
+        .map((account) => account.id),
     );
     setSelectedAccountIds(allAvailableAccountIds);
   };
 
-  const handleImportAccounts = async () => {
+  const handleImportAccounts = () => {
     if (!documentsInDrive || !startDate || !endDate) {
-      alert(
+      toast(
         "Please set the report period (start and end dates) before importing accounts",
+        { type: "warning" },
       );
       return;
     }
@@ -476,57 +492,35 @@ export default function Editor() {
     const start = new Date(startDate);
     const end = new Date(endDate);
 
-    // Track newly imported accounts for two-pass import
-    const newlyImportedAccounts: Array<{
-      snapshotAccountId: string;
-      accountAddress: string;
-      accountType: string;
-      accountTransactionsId?: string;
-    }> = [];
-
     // Build a combined list of existing + newly imported accounts for flow type calculation
-    const allAccountsForLookup = [
+    const allAccountsForLookup: SnapshotAccount[] = [
       ...snapshotAccounts,
-      ...Array.from(selectedAccountIds)
-        .map((accountId) => {
-          const account = availableAccounts.find(
-            (acc: any) => acc.id === accountId,
-          );
-          if (account && !existingAccountIds.has(accountId) && account.type) {
-            return {
-              id: generateId(),
-              accountId: account.id,
-              accountAddress: account.account as string,
-              accountName: account.name as string,
-              type: account.type as string,
-              accountTransactionsId: account.accountTransactionsId || null,
-              startingBalances: [],
-              endingBalances: [],
-              transactions: [],
-            };
-          }
-          return null;
-        })
-        .filter(Boolean),
+      ...availableAccounts
+        .filter(
+          ({ id }) => selectedAccountIds.has(id) && !existingAccountIds.has(id),
+        )
+        .map((account) => ({
+          id: generateId(),
+          accountId: account.id,
+          accountAddress: account.account,
+          accountName: account.name,
+          type: account.type,
+          accountTransactionsId: account.accountTransactionsId || null,
+          startingBalances: [],
+          endingBalances: [],
+          transactions: [],
+        })),
     ];
 
     // FIRST PASS: Import all accounts
     // - Internal accounts: Import with transactions from AccountTransactions doc
     // - Non-Internal accounts: Import account only (transactions derived later)
     for (const accountId of selectedAccountIds) {
-      const account = availableAccounts.find(
-        (acc: any) => acc.id === accountId,
-      );
+      const account = availableAccounts.find((acc) => acc.id === accountId);
       if (account && !existingAccountIds.has(accountId)) {
-        if (!account.type) {
-          alert(
-            `Account "${account.name}" does not have a type set. Please update the account first.`,
-          );
-          continue;
-        }
-
-        // Add the snapshot account
-        const snapshotAccountId = generateId();
+        const snapshotAccountId =
+          allAccountsForLookup.find((known) => known.accountId === account.id)
+            ?.id ?? generateId();
         dispatch?.(
           addSnapshotAccount({
             id: snapshotAccountId,
@@ -538,28 +532,18 @@ export default function Editor() {
           }),
         );
 
-        // Track for second pass
-        newlyImportedAccounts.push({
-          snapshotAccountId,
-          accountAddress: account.account,
-          accountType: account.type,
-          accountTransactionsId: account.accountTransactionsId,
-        });
-
         // Only import transactions for Internal accounts
         // Non-Internal accounts will derive transactions from Internal accounts
         if (account.type === "Internal" && account.accountTransactionsId) {
-          const txDoc = documentsInDrive.find(
-            (doc) =>
-              doc.header.id === account.accountTransactionsId &&
-              doc.header.documentType === "powerhouse/account-transactions",
-          ) as any;
+          const txDoc = documentsInDrive
+            .filter(isAccountTransactionsDocument)
+            .find((doc) => doc.header.id === account.accountTransactionsId);
 
-          if (txDoc?.state?.global?.transactions) {
-            const transactions = txDoc.state.global.transactions as any[];
+          if (txDoc) {
+            const { transactions } = txDoc.state.global;
 
             // Filter transactions by the report period
-            const filteredTransactions = transactions.filter((tx: any) => {
+            const filteredTransactions = transactions.filter((tx) => {
               if (!tx?.datetime) return false;
               const txDate = new Date(tx.datetime);
               if (isNaN(txDate.getTime())) return false;
@@ -573,7 +557,7 @@ export default function Editor() {
                   tx.direction,
                   account.type,
                   tx.counterParty,
-                  allAccountsForLookup as any[],
+                  allAccountsForLookup,
                 );
 
               dispatch?.(
@@ -632,18 +616,15 @@ export default function Editor() {
                 </label>
                 <input
                   type="text"
-                  value={reportName || ""}
-                  onChange={(e) => handleSetReportName(e.target.value)}
+                  key={reportName}
+                  defaultValue={reportName || ""}
+                  onBlur={(e) => {
+                    const name = e.target.value.trim();
+                    if (name !== (reportName ?? "")) handleSetReportName(name);
+                  }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                   placeholder="Q4 2024 Treasury Report"
                 />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Teams
-                </label>
-                <SetOwner ownerIds={ownerIds ?? []} dispatch={dispatch} />
               </div>
 
               <div>
@@ -674,9 +655,8 @@ export default function Editor() {
                 </select>
                 {selectedAccountsDoc && (
                   <p className="text-xs text-gray-500 mt-1">
-                    {(selectedAccountsDoc.state as any).global?.accounts
-                      ?.length || 0}{" "}
-                    accounts available
+                    {selectedAccountsDoc.state.global.accounts.length} accounts
+                    available
                   </p>
                 )}
               </div>
@@ -829,7 +809,7 @@ export default function Editor() {
                 ] as const
               ).map(({ type, label, borderClass, badgeClass }) => {
                 const accountsOfType = snapshotAccounts.filter(
-                  (a: any) => a.type === type,
+                  (a) => a.type === type,
                 );
                 if (accountsOfType.length === 0) return null;
 
@@ -849,7 +829,7 @@ export default function Editor() {
                       </span>
                     </div>
                     <div className="space-y-4">
-                      {accountsOfType.map((account: any) => (
+                      {accountsOfType.map((account) => (
                         <div
                           key={account.id}
                           className="border border-gray-200 rounded-lg overflow-hidden"
@@ -918,10 +898,10 @@ export default function Editor() {
 
                               // Filter to non-zero balances
                               const nonZeroStarting =
-                                account.startingBalances.filter((b: any) => {
+                                account.startingBalances.filter((b) => {
                                   const endingBalance =
                                     account.endingBalances.find(
-                                      (eb: any) => eb.token === b.token,
+                                      (eb) => eb.token === b.token,
                                     );
                                   return (
                                     isNonZero(b.amount) ||
@@ -932,9 +912,9 @@ export default function Editor() {
 
                               const endingOnlyBalances =
                                 account.endingBalances.filter(
-                                  (eb: any) =>
+                                  (eb) =>
                                     !account.startingBalances.some(
-                                      (sb: any) => sb.token === eb.token,
+                                      (sb) => sb.token === eb.token,
                                     ) && isNonZero(eb.amount),
                                 );
 
@@ -950,11 +930,10 @@ export default function Editor() {
                                     Balances
                                   </h4>
                                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                    {nonZeroStarting.map((balance: any) => {
+                                    {nonZeroStarting.map((balance) => {
                                       const endingBalance =
                                         account.endingBalances.find(
-                                          (eb: any) =>
-                                            eb.token === balance.token,
+                                          (eb) => eb.token === balance.token,
                                         );
                                       return (
                                         <div
@@ -991,7 +970,7 @@ export default function Editor() {
                                         </div>
                                       );
                                     })}
-                                    {endingOnlyBalances.map((balance: any) => (
+                                    {endingOnlyBalances.map((balance) => (
                                       <div
                                         key={balance.id}
                                         className="bg-gray-50 rounded p-2 text-sm"
@@ -1059,11 +1038,11 @@ export default function Editor() {
                                   <div className="space-y-2">
                                     {[...account.transactions]
                                       .sort(
-                                        (a: any, b: any) =>
+                                        (a, b) =>
                                           new Date(b.datetime).getTime() -
                                           new Date(a.datetime).getTime(),
                                       )
-                                      .map((tx: any) => (
+                                      .map((tx) => (
                                         <div
                                           key={tx.id}
                                           className="bg-white border border-gray-200 rounded p-3 text-sm"
@@ -1198,7 +1177,7 @@ export default function Editor() {
                     </p>
                   </div>
                   {availableAccounts.some(
-                    (account: any) => !existingAccountIds.has(account.id),
+                    (account) => !existingAccountIds.has(account.id),
                   ) && (
                     <button
                       onClick={handleSelectAllAccounts}
@@ -1217,7 +1196,7 @@ export default function Editor() {
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {availableAccounts.map((account: any) => {
+                    {availableAccounts.map((account) => {
                       const isAlreadyAdded = existingAccountIds.has(account.id);
                       const isSelected = selectedAccountIds.has(account.id);
 

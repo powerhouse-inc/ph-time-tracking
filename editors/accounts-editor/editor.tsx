@@ -13,6 +13,7 @@ import { toast } from "@powerhousedao/design-system/connect/toast";
 import {
   setSelectedNode,
   useParentFolderForSelectedNode,
+  useDocumentsInSelectedDrive,
   useSelectedDrive,
 } from "@powerhousedao/reactor-browser";
 import { generateId } from "document-model/core";
@@ -30,7 +31,11 @@ import type {
 } from "document-models/accounts";
 import { AccountForm } from "./components/AccountForm.js";
 import { AccountsList } from "./components/AccountsList.js";
-import { accountTransactionsService } from "./services/accountTransactionsService.js";
+import {
+  addNewTransfers,
+  createTransactions,
+  type HeldTransactions,
+} from "../shared/wallet-transfers.js";
 
 type ViewMode = "list" | "add" | "edit";
 
@@ -137,6 +142,7 @@ export default function Editor() {
   const [document, dispatch] = useSelectedAccountsDocument();
   const parentFolder = useParentFolderForSelectedNode();
   const [selectedDrive] = useSelectedDrive();
+  const documents = useDocumentsInSelectedDrive();
   const [viewMode, setViewMode] = useState<ViewMode>("list");
   const [editingAccount, setEditingAccount] = useState<AccountEntry | null>(
     null,
@@ -261,41 +267,32 @@ export default function Editor() {
     setEditingAccount(null);
   }
 
+  const driveId = selectedDrive?.header.id ?? "";
+  const documentOf = (account: AccountEntry) =>
+    documents?.find((d) => d.header.id === account.accountTransactionsId);
+
+  /** Makes the account's transactions document if it has none, and reads the wallet into it. */
+  async function readWallet(account: AccountEntry): Promise<number> {
+    const held = documentOf(account)?.state as
+      | { global: HeldTransactions }
+      | undefined;
+    const id =
+      account.accountTransactionsId ||
+      (await createTransactions(driveId, document.header.id, account));
+    return addNewTransfers(driveId, id, account.account, held?.global);
+  }
+
   async function handleCreateTransactions(account: AccountEntry) {
     setCreatingTransactionsFor(account.id);
     try {
-      const driveId = selectedDrive?.header?.id;
-      const accountsDocumentId = document.header.id;
-      const result =
-        await accountTransactionsService.createAccountTransactionsDocument(
-          account,
-          accountsDocumentId,
-          driveId,
-        );
-
-      if (result.success) {
-        // Dispatch local update to ensure UI re-renders immediately
-        // The service already dispatched to the store, but this ensures local state updates
-        if (result.documentId) {
-          dispatch(
-            updateAccount({
-              id: account.id,
-              accountTransactionsId: result.documentId,
-            }),
-          );
-        }
-        toast(
-          `Created document and fetched ${result.transactionsAdded} transactions`,
-          { type: "success" },
-        );
-      } else {
-        toast(`Error: ${result.message}`, { type: "error" });
-      }
+      const added = await readWallet(account);
+      toast(`Added ${added} transactions of ${account.name}`, {
+        type: "success",
+      });
     } catch (error) {
-      toast(
-        `Error: ${error instanceof Error ? error.message : "Unknown error occurred"}`,
-        { type: "error" },
-      );
+      toast(error instanceof Error ? error.message : String(error), {
+        type: "error",
+      });
     } finally {
       setCreatingTransactionsFor(null);
     }
@@ -312,105 +309,25 @@ export default function Editor() {
   async function handleSyncAllTransactions() {
     setSyncConfirm(false);
     setIsSyncingAll(true);
-    const results: Array<{
-      account: string;
-      success: boolean;
-      transactionsAdded: number;
-      message: string;
-    }> = [];
-
-    try {
-      const driveId = selectedDrive?.header?.id;
-      const accountsDocumentId = document.header.id;
-
-      for (let i = 0; i < accounts.length; i++) {
-        const account = accounts[i];
-        setSyncProgress({
-          current: i + 1,
-          total: accounts.length,
-          account: account.name,
-        });
-
-        try {
-          // If account already has a transaction document, sync it
-          if (account.accountTransactionsId) {
-            const result =
-              await accountTransactionsService.syncTransactionsForDocument(
-                account.accountTransactionsId,
-                account.account,
-              );
-
-            results.push({
-              account: account.name,
-              success: result.success,
-              transactionsAdded: result.transactionsAdded || 0,
-              message: result.message,
-            });
-          } else {
-            // Otherwise, create a new transaction document and fetch transactions
-            const result =
-              await accountTransactionsService.createAccountTransactionsDocument(
-                account,
-                accountsDocumentId,
-                driveId,
-              );
-
-            if (result.success && result.documentId) {
-              // Update the account with the new transaction document ID
-              dispatch(
-                updateAccount({
-                  id: account.id,
-                  accountTransactionsId: result.documentId,
-                }),
-              );
-            }
-
-            results.push({
-              account: account.name,
-              success: result.success,
-              transactionsAdded: result.transactionsAdded || 0,
-              message: result.message,
-            });
-          }
-        } catch (error) {
-          results.push({
-            account: account.name,
-            success: false,
-            transactionsAdded: 0,
-            message:
-              error instanceof Error ? error.message : "Unknown error occurred",
-          });
-        }
+    let added = 0;
+    const failed: string[] = [];
+    for (const [index, account] of accounts.entries()) {
+      setSyncProgress({
+        current: index + 1,
+        total: accounts.length,
+        account: account.name,
+      });
+      try {
+        added += await readWallet(account);
+      } catch (error) {
+        const why = error instanceof Error ? error.message : String(error);
+        failed.push(`${account.name}: ${why}`);
       }
-
-      // Show summary
-      const totalAdded = results.reduce(
-        (sum, r) => sum + r.transactionsAdded,
-        0,
-      );
-      const successCount = results.filter((r) => r.success).length;
-      const failedCount = results.length - successCount;
-
-      if (failedCount === 0) {
-        toast(
-          `Synced ${successCount} account${successCount !== 1 ? "s" : ""}, ${totalAdded} new transactions`,
-          { type: "success" },
-        );
-      } else {
-        toast(
-          `Synced ${successCount}/${results.length} accounts. ${failedCount} failed.`,
-          { type: "warning" },
-        );
-      }
-    } catch (error) {
-      toast(
-        `Error during sync: ${error instanceof Error ? error.message : "Unknown error occurred"}`,
-        { type: "error" },
-      );
-    } finally {
-      setIsSyncingAll(false);
-      setSyncProgress(null);
     }
+    setIsSyncingAll(false);
+    setSyncProgress(null);
+    if (failed.length > 0) toast(failed.join(" "), { type: "error" });
+    else toast(`Added ${added} new transactions`, { type: "success" });
   }
 
   const accounts = document.state.global.accounts;

@@ -1,0 +1,252 @@
+/*
+ * The Operations app's colours and controls. Light is the default; dark
+ * follows Connect's `.dark` class. The `ops-*` utilities read these tokens, so
+ * a view never names a colour of its own.
+ */
+@theme {
+  --color-ops-ink-950: #f1f2f5;
+  --color-ops-ink-900: #f7f8fa;
+  --color-ops-ink-850: #fbfbfc;
+  --color-ops-ink-800: #ffffff;
+  --color-ops-ink-700: #eef0f3;
+  --color-ops-ink-600: #dcdfe5;
+  --color-ops-ink-500: #b9bec8;
+  --color-ops-mist-600: #747b88;
+  --color-ops-mist-500: #666d7a;
+  --color-ops-mist-400: #5f6673;
+  --color-ops-mist-300: #4b515c;
+  --color-ops-mist-200: #33373f;
+  --color-ops-mist-100: #17191d;
+  --color-ops-magenta: #a5259a;
+  --color-ops-magenta-bright: #8a1a80;
+  --color-ops-magenta-deep: #7e22ce;
+  --color-ops-onaccent: #ffffff;
+  --color-ops-good: #157a3c;
+  --color-ops-bad: #c02626;
+  --color-ops-warn: #96600a;
+  --color-ops-info: #1d5fd1;
+  --shadow-ops-glow: 0 0 0 3px
+    color-mix(in srgb, var(--color-ops-magenta) 22%, transparent);
+  --shadow-ops-panel: 0 1px 2px rgb(0 0 0 / 5%);
+}
+
+.dark {
+  --color-ops-ink-950: #111216;
+  --color-ops-ink-900: #16171c;
+  --color-ops-ink-850: #1a1c21;
+  --color-ops-ink-800: #1e2026;
+  --color-ops-ink-700: #292c34;
+  --color-ops-ink-600: #363a44;
+  --color-ops-ink-500: #525865;
+  --color-ops-mist-600: #858c9a;
+  --color-ops-mist-500: #929aa8;
+  --color-ops-mist-400: #a0a7b4;
+  --color-ops-mist-300: #bcc2cc;
+  --color-ops-mist-200: #dcdfe5;
+  --color-ops-mist-100: #f3f4f6;
+  --color-ops-magenta: #ec8ce0;
+  --color-ops-magenta-bright: #f4a9ea;
+  --color-ops-magenta-deep: #c084fc;
+  --color-ops-onaccent: #1a0a18;
+  --color-ops-good: #4cc97a;
+  --color-ops-bad: #f58080;
+  --color-ops-warn: #e8b04b;
+  --color-ops-info: #7fb0ff;
+  --shadow-ops-panel: 0 1px 2px rgb(0 0 0 / 30%);
+}
+
+@layer components {
+  .ops-app {
+    @apply h-full min-h-0 w-full overflow-hidden bg-ops-ink-950 text-sm text-ops-mist-200;
+    color-scheme: light;
+  }
+  .dark .ops-app {
+    color-scheme: dark;
+  }
+  .ops-app :is(button, a, input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--color-ops-magenta);
+    outline-offset: 1px;
+  }
+  .ops-app :is(button, a, select, label) {
+    touch-action: manipulation;
+  }
+  .ops-app button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  .ops-card {
+    @apply rounded-xl border border-ops-ink-600 bg-ops-ink-800 shadow-ops-panel;
+  }
+  .ops-input {
+    @apply min-h-9 rounded-lg border border-ops-ink-500 bg-ops-ink-800 px-3 py-1.5 text-sm text-ops-mist-100;
+  }
+  .ops-input::placeholder,
+  .ops-inline::placeholder {
+    color: var(--color-ops-mist-400);
+    opacity: 1;
+  }
+  .ops-input[aria-invalid="true"] {
+    border-color: var(--color-ops-bad);
+  }
+  /* A value in a list that is changed in place: its frame shows when it can be used. */
+  .ops-inline {
+    @apply min-h-8 w-full truncate rounded-md border border-transparent bg-transparent px-2 py-1 text-sm text-ops-mist-100;
+  }
+  .ops-inline:hover,
+  .ops-inline:focus {
+    border-color: var(--color-ops-ink-500);
+    background: var(--color-ops-ink-800);
+  }
+  .ops-btn,
+  .ops-btn-primary,
+  .ops-btn-ghost,
+  .ops-btn-danger,
+  .ops-btn-quiet {
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap;
+    transition: background-color 120ms;
+  }
+  .ops-btn:disabled,
+  .ops-btn-primary:disabled,
+  .ops-btn-ghost:disabled,
+  .ops-btn-danger:disabled,
+  .ops-btn-quiet:disabled,
+  .ops-icon-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .ops-btn:hover:not(:disabled) {
+    background: var(--color-ops-ink-700);
+  }
+  .ops-btn-primary {
+    background: var(--color-ops-magenta);
+    color: var(--color-ops-onaccent);
+  }
+  .ops-btn-primary:hover:not(:disabled) {
+    background: var(--color-ops-magenta-bright);
+  }
+  .ops-btn-ghost {
+    @apply border border-ops-ink-500 bg-ops-ink-800 text-ops-mist-200;
+  }
+  .ops-btn-ghost:hover:not(:disabled) {
+    background: var(--color-ops-ink-700);
+  }
+  .ops-btn-danger {
+    background: #b91c1c;
+    color: #fff;
+  }
+  .ops-btn-danger:hover:not(:disabled) {
+    background: #991b1b;
+  }
+  .ops-btn-quiet {
+    @apply px-2 text-xs font-medium text-ops-mist-300;
+  }
+  .ops-btn-quiet:hover:not(:disabled) {
+    background: var(--color-ops-ink-700);
+    color: var(--color-ops-mist-100);
+  }
+  .ops-icon-btn {
+    @apply grid size-9 flex-none place-items-center rounded-lg text-ops-mist-300;
+  }
+  .ops-icon-btn:hover:not(:disabled) {
+    background: var(--color-ops-ink-700);
+    color: var(--color-ops-mist-100);
+  }
+  .ops-link {
+    color: var(--color-ops-magenta);
+    font-weight: 500;
+  }
+  .ops-link:hover {
+    text-decoration: underline;
+  }
+  .ops-chip {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap;
+  }
+  .ops-label {
+    @apply text-xs font-medium text-ops-mist-300;
+  }
+  .ops-nav {
+    @apply mb-px flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm text-ops-mist-300;
+  }
+  .ops-nav:hover {
+    background: var(--color-ops-ink-700);
+    color: var(--color-ops-mist-100);
+  }
+  .ops-nav[aria-current="page"] {
+    background: var(--color-ops-ink-700);
+    color: var(--color-ops-mist-100);
+    font-weight: 600;
+  }
+  .ops-nav[aria-current="page"] svg {
+    color: var(--color-ops-magenta);
+  }
+  .ops-segments {
+    @apply inline-flex rounded-lg border border-ops-ink-500 bg-ops-ink-800 p-0.5;
+  }
+  .ops-segments button {
+    @apply min-h-7 rounded-md px-2.5 text-xs font-medium text-ops-mist-300;
+  }
+  .ops-segments button[aria-pressed="true"] {
+    background: var(--color-ops-ink-700);
+    color: var(--color-ops-mist-100);
+    font-weight: 600;
+  }
+  .ops-banner {
+    @apply border-b border-ops-ink-600 px-4 py-2 text-xs text-ops-mist-100;
+    background: color-mix(
+      in srgb,
+      var(--color-ops-warn) 16%,
+      var(--color-ops-ink-800)
+    );
+  }
+
+  .ops-modal,
+  .ops-drawer,
+  .ops-panel {
+    @apply border border-ops-ink-600 bg-ops-ink-800 p-0 text-sm text-ops-mist-200;
+  }
+  .ops-modal {
+    @apply m-auto w-[calc(100vw-2rem)] max-w-md rounded-xl;
+    box-shadow: 0 20px 50px rgb(0 0 0 / 30%);
+  }
+  .ops-drawer {
+    @apply m-0 h-dvh max-h-none w-64 max-w-[85vw] border-y-0 border-l-0 bg-ops-ink-900;
+  }
+  .ops-panel {
+    @apply m-0 ml-auto h-dvh max-h-none w-full max-w-lg border-y-0 border-r-0;
+  }
+  :is(.ops-modal, .ops-drawer, .ops-panel)::backdrop {
+    background: rgb(0 0 0 / 45%);
+  }
+
+  .ops-timegrid {
+    overflow-y: auto;
+    max-height: calc(100dvh - 15rem);
+    min-height: 24rem;
+  }
+  .ops-hours {
+    background-image: linear-gradient(
+      to bottom,
+      var(--color-ops-ink-600) 1px,
+      transparent 1px
+    );
+    background-repeat: repeat-y;
+  }
+  .ops-entry {
+    @apply block size-full overflow-hidden rounded-md px-1.5 py-0.5 text-left text-xs text-ops-mist-100 select-none;
+    border-left: 3px solid;
+  }
+  .ops-toast {
+    animation: ops-rise 160ms ease-out;
+  }
+  @keyframes ops-rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ops-toast {
+      animation: none;
+    }
+  }
+}

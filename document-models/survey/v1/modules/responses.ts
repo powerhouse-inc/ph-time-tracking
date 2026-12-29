@@ -8,6 +8,7 @@ import {
   surveyModel,
 } from "../definition.js";
 import {
+  DuplicateResponseError,
   ResponseNotFoundError,
   SurveyNotOpenError,
   UnknownQuestionError,
@@ -20,10 +21,19 @@ export const surveyResponses = surveyModel.module("responses", {
       description:
         "Append a submitted response (only while the survey is OPEN).",
       input: AddResponseInput,
-      errors: [SurveyNotOpenError, UnknownQuestionError],
+      errors: [
+        SurveyNotOpenError,
+        UnknownQuestionError,
+        DuplicateResponseError,
+      ],
       reduce(state, _input, { action }) {
         if (state.status !== "OPEN") {
           throw new SurveyNotOpenError("Survey is not accepting responses");
+        }
+        if (state.responses.some((r) => r.id === action.input.id)) {
+          throw new DuplicateResponseError(
+            `Response ${action.input.id} was already added`,
+          );
         }
         const known = new Set(state.questions.map((q) => q.id));
         for (const answer of action.input.answers) {

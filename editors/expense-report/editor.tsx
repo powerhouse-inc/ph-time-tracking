@@ -1,3 +1,4 @@
+import { toast } from "@powerhousedao/design-system/connect/toast";
 import { useState, useMemo, useEffect } from "react";
 import { setName } from "document-model";
 import { useSelectedExpenseReportDocument } from "document-models/expense-report";
@@ -22,10 +23,9 @@ import {
   useSelectedDrive,
   isFolderNodeKind,
 } from "@powerhousedao/reactor-browser";
-import type { FolderNode } from "document-drive";
-import { useSyncWallet } from "./hooks/useSyncWallet.js";
+import type { FolderNode } from "@powerhousedao/shared/document-drive";
+import { useSyncWallet } from "./hooks/useWalletSync.js";
 import { RefreshCw } from "lucide-react";
-import { SetOwner } from "./components/SetOwner.js";
 
 // Helper function to generate month options from January 2025 to current month
 function generateMonthOptions() {
@@ -75,17 +75,29 @@ function getMonthDateRange(yearMonth: string) {
 
 export default function Editor() {
   const [document, dispatch] = useSelectedExpenseReportDocument();
+  if (!document) return <div className="p-6">Loading…</div>;
+  return (
+    <ExpenseReportEditor
+      key={document.header.id}
+      document={document}
+      dispatch={dispatch}
+    />
+  );
+}
+
+type Selected = ReturnType<typeof useSelectedExpenseReportDocument>;
+
+function ExpenseReportEditor({
+  document,
+  dispatch,
+}: {
+  document: NonNullable<Selected[0]>;
+  dispatch: NonNullable<Selected[1]>;
+}) {
   const [selectedWallet, setSelectedWallet] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isSyncingAll, setIsSyncingAll] = useState(false);
 
-  // Guard for undefined document or dispatch
-  if (!document || !dispatch) {
-    return <div>Loading...</div>;
-  }
-
-  const { wallets, groups, ownerId } = document.state.global;
-  const { syncWallet } = useSyncWallet();
+  const { wallets, groups } = document.state.global;
 
   // Derive current period from document state
   const periodStart = document.state.global.periodStart || "";
@@ -223,53 +235,29 @@ export default function Editor() {
     setIsModalOpen(true);
   };
 
+  const modalWallet = wallets.find((w) => w.wallet === selectedWallet);
+
   // Handle closing modal
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setSelectedWallet(null);
   };
 
-  // Handle sync all wallets
+  const syncWallet = useSyncWallet(
+    wallets,
+    groups,
+    { from: startDate || periodStart, to: endDate || periodEnd },
+    dispatch,
+  );
   const handleSyncAllWallets = () => {
-    // Use snapshot period for transaction filtering if available, otherwise fall back to reporting period
-    const filterStart = startDate || periodStart;
-    const filterEnd = endDate || periodEnd;
-
-    if (!filterStart || !filterEnd) {
-      alert(
-        "Please set the Snapshot Period dates (or Reporting Period) before syncing wallet transactions.",
-      );
+    if (!(startDate || periodStart) || !(endDate || periodEnd)) {
+      toast("Set the period first, then sync the wallets.", {
+        type: "warning",
+      });
       return;
     }
-
-    setIsSyncingAll(true);
-
-    // Sync all wallets that have either billing statements or transactions
-    wallets.forEach((wallet) => {
-      if (
-        wallet.wallet &&
-        ((wallet.billingStatements && wallet.billingStatements.length > 0) ||
-          wallet.accountTransactionsDocumentId)
-      ) {
-        syncWallet(
-          wallet.wallet,
-          (wallet.lineItems || []).filter(
-            (item): item is NonNullable<typeof item> => item != null,
-          ),
-          (wallet.billingStatements || []).filter(
-            (id): id is NonNullable<typeof id> => id != null,
-          ),
-          groups,
-          wallets,
-          wallet.accountTransactionsDocumentId,
-          filterStart,
-          filterEnd,
-          dispatch,
-        );
-      }
-    });
-
-    setIsSyncingAll(false);
+    wallets.forEach((wallet) => syncWallet(wallet));
+    toast("The wallets are up to date.", { type: "success" });
   };
 
   // Handle PDF export
@@ -309,8 +297,11 @@ export default function Editor() {
     if (!periodStart) return "Breakdown";
 
     const date = new Date(periodStart);
-    const month = date.toLocaleDateString("en-US", { month: "short" });
-    const year = date.getFullYear();
+    const month = date.toLocaleDateString("en-US", {
+      month: "short",
+      timeZone: "UTC",
+    });
+    const year = date.getUTCFullYear();
 
     return `${month} ${year} Breakdown`;
   }, [periodStart]);
@@ -460,12 +451,6 @@ export default function Editor() {
                       className="min-w-[140px]"
                     />
                   </div>
-                  {/* Owner */}
-                  <SetOwner
-                    ownerId={ownerId}
-                    periodStart={periodStart}
-                    dispatch={dispatch}
-                  />
                 </div>
 
                 {/* Transaction Period - exact same structure as Snapshot Report editor */}
@@ -521,16 +506,10 @@ export default function Editor() {
                 <Button
                   variant="ghost"
                   onClick={handleSyncAllWallets}
-                  disabled={isSyncingAll}
                   className="flex items-center gap-2"
                 >
-                  <RefreshCw
-                    size={16}
-                    className={isSyncingAll ? "animate-spin" : ""}
-                  />
-                  <span className="hidden sm:inline">
-                    {isSyncingAll ? "Syncing..." : "Sync All"}
-                  </span>
+                  <RefreshCw size={16} />
+                  <span className="hidden sm:inline">Sync all</span>
                 </Button>
               </div>
               <div className="p-3 sm:p-4 lg:p-6 overflow-x-auto">
@@ -568,11 +547,11 @@ export default function Editor() {
         </div>
 
         {/* Add Billing Statement Modal */}
-        {isModalOpen && selectedWallet && (
+        {isModalOpen && modalWallet && (
           <AddBillingStatementModal
             isOpen={isModalOpen}
             onClose={handleCloseModal}
-            walletAddress={selectedWallet}
+            wallet={modalWallet}
             dispatch={dispatch}
             groups={groups}
             paymentsFolderId={paymentsFolderId}

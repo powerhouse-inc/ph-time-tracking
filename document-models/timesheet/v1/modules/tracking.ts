@@ -125,11 +125,9 @@ export const timesheetTracking = timesheetModel.module("tracking", {
         }
         if (action.input.description)
           entry.description = action.input.description;
-        if (
-          action.input.projectId !== undefined &&
-          action.input.projectId !== null
-        )
-          entry.projectId = action.input.projectId;
+        // A project given as null is taken off the entry; one left out stays.
+        if (action.input.projectId !== undefined)
+          entry.projectId = action.input.projectId || null;
         if (action.input.start) entry.start = action.input.start;
         if (action.input.end) entry.end = action.input.end;
         if (

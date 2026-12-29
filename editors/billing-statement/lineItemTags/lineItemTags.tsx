@@ -3,16 +3,13 @@ import { X, Tag } from "lucide-react";
 import { PowerhouseButton as Button } from "@powerhousedao/design-system";
 import { Select, DatePicker } from "@powerhousedao/document-engineering/ui";
 import type { SelectOption } from "@powerhousedao/document-engineering/ui";
-import {
-  budgetOptions as defaultBudgetOptions,
-  expenseAccountOptions,
-} from "./tagMapping.js";
+import { budgetOptions, expenseAccountOptions } from "./tagMapping.js";
 import {
   actions,
   type BillingStatementTag,
   type BillingStatementAction,
 } from "document-models/billing-statement";
-import { InputField } from "../../invoice/components/inputField.js";
+import { InputField } from "../../shared/fields/inputField.js";
 
 interface TagAssignmentRow {
   id: string;
@@ -25,15 +22,12 @@ interface LineItemTagsTableProps {
   lineItems: TagAssignmentRow[];
   onClose: () => void;
   dispatch: Dispatch<BillingStatementAction>;
-  /** Dynamic budget options from Operational Hub Profile subteams */
-  budgetOptions?: SelectOption[];
 }
 
 export function LineItemTagsTable({
   lineItems,
   onClose,
   dispatch,
-  budgetOptions = defaultBudgetOptions,
 }: LineItemTagsTableProps) {
   const handleReset = () => {
     // Resetting all tags to empty values

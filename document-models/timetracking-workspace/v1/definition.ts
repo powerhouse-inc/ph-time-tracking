@@ -45,6 +45,8 @@ export const Project = ph.object("Project", {
     color: ph.String({ required: true }),
     billable: ph.Boolean({ required: true }),
     hourlyRate: ph.Money(),
+    /** The project in a scope of work this one's hours are spent on. */
+    sowProjectId: ph.String(),
     status: ph.ref(EntityStatus, { required: true }),
   },
 });
@@ -82,6 +84,7 @@ export const UpdateMemberInput = ph.input("UpdateMemberInput", {
   fields: {
     id: ph.OID({ required: true }),
     name: ph.String(),
+    address: ph.String(),
     avatarUrl: ph.URL(),
     status: ph.ref(MemberStatus),
   },
@@ -106,7 +109,11 @@ export const AddClientInput = ph.input("AddClientInput", {
 });
 
 export const UpdateClientInput = ph.input("UpdateClientInput", {
-  fields: { id: ph.OID({ required: true }), name: ph.String() },
+  fields: {
+    id: ph.OID({ required: true }),
+    name: ph.String(),
+    status: ph.ref(EntityStatus),
+  },
 });
 
 export const ArchiveClientInput = ph.input("ArchiveClientInput", {
@@ -132,6 +139,8 @@ export const UpdateProjectInput = ph.input("UpdateProjectInput", {
     color: ph.String(),
     billable: ph.Boolean(),
     hourlyRate: ph.Money(),
+    sowProjectId: ph.String(),
+    status: ph.ref(EntityStatus),
   },
 });
 

@@ -7,7 +7,7 @@ import {
 } from "document-models/billing-statement";
 import { Textarea, Select } from "@powerhousedao/document-engineering";
 import LineItemsTable from "./components/lineItemsTable.js";
-import { formatNumber } from "../invoice/lineItems.js";
+import { formatNumber } from "../shared/format-number.js";
 import { useSelectedBillingStatementDocument } from "document-models/billing-statement";
 import { DocumentToolbar } from "@powerhousedao/design-system/connect";
 import {

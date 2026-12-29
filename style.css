@@ -3,3 +3,5 @@
 @import "tailwindcss";
 /* Connect's tokens, rules and classes, generated in this one build. */
 @import "@powerhousedao/connect/tailwind.css";
+
+@import "./editors/operations/styles.css";

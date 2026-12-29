@@ -9,7 +9,10 @@ import {
   dispatchActions,
 } from "@powerhousedao/reactor-browser";
 import { generateId } from "document-model/core";
-import { accountTransactionsService } from "../../accounts-editor/services/accountTransactionsService.js";
+import {
+  addNewTransfers,
+  createTransactions,
+} from "../../shared/wallet-transfers.js";
 import {
   addTransaction,
   removeTransaction,
@@ -26,14 +29,21 @@ import type {
   TransactionFlowType,
 } from "document-models/snapshot-report";
 import type { AccountEntry } from "document-models/accounts";
+import {
+  isAccountTransactionsDocument,
+  type TransactionEntry,
+} from "document-models/account-transactions";
+import type { useSelectedSnapshotReportDocument } from "../../hooks/useSnapshotReportDocument.js";
 import { calculateTransactionFlowInfo } from "../utils/flowTypeCalculations.js";
+
+type Dispatch = ReturnType<typeof useSelectedSnapshotReportDocument>[1];
 
 /**
  * Calculate starting balances for non-Internal accounts from Internal account transactions
  * Only includes transactions where the counterparty is a non-Internal account type
  */
 function calculateNonInternalStartingBalances(
-  allTransactions: any[],
+  allTransactions: TransactionEntry[],
   nonInternalAccounts: SnapshotAccount[],
   internalAccountAddresses: Set<string>,
   startDate: string,
@@ -107,7 +117,7 @@ export function useSyncSnapshotAccount() {
     accountsDocumentId: string | null | undefined,
     startDate: string | null | undefined,
     endDate: string | null | undefined,
-    dispatch: any,
+    dispatch: Dispatch,
     allSnapshotAccounts: SnapshotAccount[] = [],
     snapshotDocumentId?: string,
   ): Promise<{
@@ -145,25 +155,17 @@ export function useSyncSnapshotAccount() {
 
       if (!accountTransactionsDocId && accountEntry) {
         // Check if a document already exists in the drive for this account
-        const existingDoc = documents?.find((doc) => {
-          if (doc.header.documentType !== "powerhouse/account-transactions") {
-            return false;
-          }
-          // Access state safely - account transactions documents have global state with account info
-          const state = (doc as any).state?.global;
-          return (
-            state?.account?.account?.toLowerCase() ===
-            accountEntry.account.toLowerCase()
+        const existingDoc = documents
+          .filter(isAccountTransactionsDocument)
+          .find(
+            (doc) =>
+              doc.state.global.account.account.toLowerCase() ===
+              accountEntry.account.toLowerCase(),
           );
-        });
 
         if (existingDoc) {
           // Use existing document
           accountTransactionsDocId = existingDoc.header.id;
-          console.log(
-            "[useSyncSnapshotAccount] Found existing account transactions document:",
-            accountTransactionsDocId,
-          );
         } else {
           // Create new account transactions document only if none exists
           const driveId = selectedDrive?.header?.id;
@@ -174,23 +176,16 @@ export function useSyncSnapshotAccount() {
             };
           }
 
-          const result =
-            await accountTransactionsService.createAccountTransactionsDocument(
-              accountEntry,
-              accountsDocumentId || "",
-              driveId,
-            );
-
-          if (!result.success || !result.documentId) {
-            return {
-              success: false,
-              message:
-                result.message ||
-                "Failed to create account transactions document",
-            };
-          }
-
-          accountTransactionsDocId = result.documentId;
+          accountTransactionsDocId = await createTransactions(
+            driveId,
+            accountsDocumentId || "",
+            accountEntry,
+          );
+          await addNewTransfers(
+            driveId,
+            accountTransactionsDocId,
+            accountEntry.account,
+          );
         }
       }
 
@@ -202,13 +197,11 @@ export function useSyncSnapshotAccount() {
         };
       }
 
-      const txDoc = documents.find(
-        (doc) =>
-          doc.header.id === accountTransactionsDocId &&
-          doc.header.documentType === "powerhouse/account-transactions",
-      ) as any;
+      const txDoc = documents
+        ?.filter(isAccountTransactionsDocument)
+        .find((doc) => doc.header.id === accountTransactionsDocId);
 
-      if (!txDoc?.state?.global?.transactions) {
+      if (!txDoc) {
         return {
           success: false,
           message:
@@ -216,12 +209,12 @@ export function useSyncSnapshotAccount() {
         };
       }
 
-      const allTransactions = txDoc.state.global.transactions as any[];
+      const allTransactions = txDoc.state.global.transactions;
 
       // Step 3: Filter transactions by period
       const start = new Date(startDate);
       const end = new Date(endDate);
-      const periodTransactions = allTransactions.filter((tx: any) => {
+      const periodTransactions = allTransactions.filter((tx) => {
         if (!tx?.datetime) return false;
         const txDate = new Date(tx.datetime);
         if (isNaN(txDate.getTime())) return false;
@@ -234,7 +227,7 @@ export function useSyncSnapshotAccount() {
         snapshotAccount.transactions.map((tx) => tx.transactionId),
       );
       const newTransactionIds = new Set(
-        periodTransactions.map((tx: any) => tx.id as string),
+        periodTransactions.map((tx) => tx.id as string),
       );
 
       // Check if the sets are identical (no changes needed)
@@ -265,7 +258,7 @@ export function useSyncSnapshotAccount() {
       // Step 5: Calculate balances BEFORE making any changes
       // Map account transactions format to snapshot transaction format
       const allTransactionsForBalance: SnapshotTransaction[] =
-        allTransactions.map((tx: any): SnapshotTransaction => {
+        allTransactions.map((tx): SnapshotTransaction => {
           // Extract token from transaction
           const token =
             tx.details?.token ||
@@ -302,7 +295,7 @@ export function useSyncSnapshotAccount() {
       );
 
       // Build all actions into a single batch for efficiency
-      const allActions: any[] = [];
+      const allActions: Parameters<Dispatch>[0][] = [];
 
       // 1. Remove existing transactions
       snapshotAccount.transactions.forEach((tx) => {
@@ -462,7 +455,7 @@ export function useSyncSnapshotAccount() {
     snapshotAccount: SnapshotAccount,
     startDate: string,
     endDate: string,
-    dispatch: any,
+    dispatch: Dispatch,
     allSnapshotAccounts: SnapshotAccount[],
     snapshotDocumentId?: string,
   ): Promise<{
@@ -514,15 +507,13 @@ export function useSyncSnapshotAccount() {
         if (!accountTxDocId) continue;
 
         // Find the AccountTransactions document
-        const txDoc = documents?.find(
-          (doc) =>
-            doc.header.id === accountTxDocId &&
-            doc.header.documentType === "powerhouse/account-transactions",
-        ) as any;
+        const txDoc = documents
+          ?.filter(isAccountTransactionsDocument)
+          .find((doc) => doc.header.id === accountTxDocId);
 
-        if (!txDoc?.state?.global?.transactions) continue;
+        if (!txDoc) continue;
 
-        const allTxFromDoc = txDoc.state.global.transactions as any[];
+        const allTxFromDoc = txDoc.state.global.transactions;
 
         // Find transactions where the non-Internal account is the counter-party
         // Note: Internal accounts themselves should have ALL transactions (including Internal-to-Internal)
@@ -657,7 +648,7 @@ export function useSyncSnapshotAccount() {
       );
 
       // Build all actions into a single batch for efficiency
-      const allActions: any[] = [];
+      const allActions: Parameters<Dispatch>[0][] = [];
 
       // 1. Remove existing transactions
       snapshotAccount.transactions.forEach((tx) => {
@@ -724,27 +715,10 @@ export function useSyncSnapshotAccount() {
         snapshotAccount.startingBalances.map((b) => b.token),
       );
 
-      console.log("[syncNonInternalAccount] Adding ending balances:", {
-        accountId: snapshotAccount.id,
-        accountName: snapshotAccount.accountName,
-        balancesInMap: Array.from(balances.values()).map((b) => ({
-          token: b.token,
-          opening: b.opening.value,
-          closing: b.closing.value,
-        })),
-        startingBalanceTokens: Array.from(startingBalanceTokens),
-        balanceTokens: Array.from(balanceTokens),
-      });
-
       // Add ending balances for all tokens in the balances map
       balances.forEach((balance) => {
         // Ensure we have a valid closing balance (should equal opening if no transactions)
         const closingAmount = balance.closing;
-
-        console.log("[syncNonInternalAccount] Adding ending balance:", {
-          token: balance.token,
-          closingAmount,
-        });
 
         allActions.push(
           setEndingBalance({
@@ -767,13 +741,6 @@ export function useSyncSnapshotAccount() {
 
       // Dispatch all actions in a single batch if we have a document ID
       if (snapshotDocumentId && allActions.length > 0) {
-        console.log("[syncNonInternalAccount] Dispatching actions:", {
-          accountId: snapshotAccount.id,
-          totalActions: allActions.length,
-          endingBalanceActions: allActions.filter(
-            (a) => a.type === "SET_ENDING_BALANCE",
-          ).length,
-        });
         await dispatchActions(allActions, snapshotDocumentId);
       } else {
         // Fallback to individual dispatches if no document ID
