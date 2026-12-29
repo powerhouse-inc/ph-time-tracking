@@ -71,7 +71,7 @@ export function WebhookRow({
   return (
     <li className="border-b border-tt-line px-4 py-3 last:border-b-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="min-w-0 flex-1 basis-56">
+        <div className="min-w-0 flex-1 basis-56!">
           <div className="truncate font-semibold">{name}</div>
           <div className="truncate text-xs text-tt-muted">
             {form === "CHAT" ? "Chat" : "JSON"} to {host} ·{" "}

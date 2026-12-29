@@ -61,7 +61,7 @@ function Webhooks({ base, driveId }: { base: string; driveId: string }) {
     <section className="tt-card" aria-label="Webhooks">
       <header className="flex flex-wrap items-center gap-3 border-b border-tt-line px-4 py-3">
         <WebhookIcon size={20} className="text-tt-accent" aria-hidden />
-        <div className="min-w-0 flex-1 basis-60">
+        <div className="min-w-0 flex-1 basis-60!">
           <h2 className="font-semibold">Webhooks</h2>
           <p className="text-xs text-tt-muted">
             Tell a chat or another program who tracked what, moments after it
@@ -122,7 +122,7 @@ function Bots() {
   return (
     <section className="tt-card" aria-label="Bots in Power Chat">
       <header className="flex items-center gap-3 border-b border-tt-line px-4 py-3">
-        <Bot size={20} className="text-tt-accent" aria-hidden />
+        <Bot size={20} className="flex-none text-tt-accent" aria-hidden />
         <div>
           <h2 className="font-semibold">Bots in Power Chat</h2>
           <p className="text-xs text-tt-muted">

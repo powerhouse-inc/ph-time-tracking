@@ -59,7 +59,9 @@ export default function TagsPage() {
             <thead>
               <tr>
                 <th>Tag</th>
-                <th data-number>Entries</th>
+                <th data-number className="tt-wide">
+                  Entries
+                </th>
                 <th data-number>{manages ? "Time" : "Your time"}</th>
                 {editable && <th className="w-12" />}
               </tr>
@@ -69,7 +71,7 @@ export default function TagsPage() {
                 .filter(({ name }) => hasWords(words, name))
                 .map(({ name, rows: own }) => (
                   <tr key={name}>
-                    <td className={editable ? "min-w-40 px-2! py-1!" : ""}>
+                    <td className={editable ? "px-2! py-1!" : ""}>
                       {editable ? (
                         <InlineText
                           className="font-medium"
@@ -82,7 +84,7 @@ export default function TagsPage() {
                         name
                       )}
                     </td>
-                    <td data-number className="text-tt-muted">
+                    <td data-number className="tt-wide text-tt-muted">
                       {own.length}
                     </td>
                     <td data-number>{formatDuration(sumOf(own).seconds)}</td>

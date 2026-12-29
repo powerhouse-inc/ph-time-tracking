@@ -70,7 +70,9 @@ export default function ClientsPage() {
             <thead>
               <tr>
                 <th>Client</th>
-                <th data-number>Projects</th>
+                <th data-number className="tt-wide">
+                  Projects
+                </th>
                 <th data-number>Time</th>
                 <th className="w-12" />
               </tr>
@@ -87,7 +89,7 @@ export default function ClientsPage() {
                   return (
                     <Fragment key={client.id}>
                       <tr className={isArchived ? "opacity-60" : ""}>
-                        <td className="min-w-52 px-2! py-1!">
+                        <td className="px-2! py-1!">
                           <span className="flex items-center gap-1">
                             <button
                               type="button"
@@ -121,7 +123,7 @@ export default function ClientsPage() {
                             />
                           </span>
                         </td>
-                        <td data-number className="text-tt-muted">
+                        <td data-number className="tt-wide text-tt-muted">
                           {own.length}
                         </td>
                         <td data-number>
@@ -150,7 +152,7 @@ export default function ClientsPage() {
                       {isOpen &&
                         own.map((project) => (
                           <tr key={project.id} className="bg-tt-page">
-                            <td className="pl-14!">
+                            <td className="pl-12!">
                               <span className="flex items-center gap-2">
                                 <Dot color={project.color} />
                                 <ProjectName {...project} />
@@ -161,7 +163,7 @@ export default function ClientsPage() {
                                 )}
                               </span>
                             </td>
-                            <td />
+                            <td className="tt-wide" />
                             <td data-number>
                               {formatDuration(spentOn("project", project.id))}
                             </td>

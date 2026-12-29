@@ -61,9 +61,13 @@ export default function ProjectsPage() {
             <thead>
               <tr>
                 <th>Project</th>
-                <th>Client</th>
-                {manages && <th data-number>Rate</th>}
-                <th className="w-60">{manages ? "Time" : "Your time"}</th>
+                <th className="tt-wide">Client</th>
+                {manages && (
+                  <th data-number className="tt-wide">
+                    Rate
+                  </th>
+                )}
+                <th className="md:w-60!">{manages ? "Time" : "Your time"}</th>
                 {manages && <th className="w-12" />}
               </tr>
             </thead>
@@ -85,16 +89,21 @@ export default function ProjectsPage() {
                       }
                     >
                       <td>
-                        <span className="flex min-w-32 items-center gap-2.5 font-medium">
+                        <span className="flex items-center gap-2.5 font-medium">
                           <Dot color={project.color} />
                           {project.name}
                         </span>
+                        {project.clientId && (
+                          <span className="ml-5 block text-xs text-tt-muted md:hidden!">
+                            {clientName(project.clientId)}
+                          </span>
+                        )}
                       </td>
-                      <td className="text-tt-muted">
+                      <td className="tt-wide text-tt-muted">
                         {clientName(project.clientId)}
                       </td>
                       {manages && (
-                        <td data-number className="text-tt-muted">
+                        <td data-number className="tt-wide text-tt-muted">
                           {!project.billable
                             ? "Not billable"
                             : project.hourlyRate

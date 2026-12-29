@@ -84,10 +84,12 @@ export default function DashboardPage() {
           <thead>
             <tr>
               <th>Person</th>
-              <th>Last at work</th>
+              <th className="tt-wide">Last at work</th>
               <th data-number>Today</th>
-              <th className="w-56">Time in the period</th>
-              <th data-number>Billable</th>
+              <th className="md:w-56!">Time in the period</th>
+              <th data-number className="tt-wide">
+                Billable
+              </th>
               <th data-number>Amount</th>
             </tr>
           </thead>
@@ -163,7 +165,7 @@ function PersonRows({ person }: { person: PersonTime }) {
         <td className="px-2! py-1.5!">
           <button
             type="button"
-            className="flex min-h-10 w-full min-w-44 items-center gap-2.5 rounded-md px-1 text-left hover:bg-tt-hover!"
+            className="flex min-h-10 w-full items-center gap-2.5 rounded-md px-1 text-left hover:bg-tt-hover!"
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
           >
@@ -184,7 +186,7 @@ function PersonRows({ person }: { person: PersonTime }) {
             </span>
           </button>
         </td>
-        <td className="whitespace-nowrap text-tt-muted">
+        <td className="tt-wide whitespace-nowrap text-tt-muted">
           {person.running ? (
             <span className="font-medium text-tt-good">Working now</span>
           ) : lastEnd ? (
@@ -197,7 +199,9 @@ function PersonRows({ person }: { person: PersonTime }) {
         <td>
           <Progress seconds={seconds} planned={planned} />
         </td>
-        <td data-number>{percent(billable, seconds)}</td>
+        <td data-number className="tt-wide">
+          {percent(billable, seconds)}
+        </td>
         <td data-number>{formatAmount(amount, currency)}</td>
       </tr>
       {open && (

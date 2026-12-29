@@ -245,13 +245,13 @@ function AddMember() {
       className="tt-card mb-4 flex flex-wrap items-start gap-2 p-3"
     >
       <input
-        className="tt-input min-w-0 flex-1 basis-40"
+        className="tt-input min-w-0 flex-1 basis-40!"
         aria-label="Name"
         placeholder="Name"
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
-      <div className="flex min-w-0 flex-[2] basis-60 flex-col gap-1">
+      <div className="flex min-w-0 flex-[2] basis-60! flex-col gap-1">
         <input
           className="tt-input w-full"
           aria-label="Wallet address"

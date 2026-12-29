@@ -15,7 +15,7 @@ export function Progress({
     return <span className="tabular-nums">{formatDuration(seconds)}</span>;
   const over = limit && seconds > planned;
   return (
-    <span className="flex min-w-36 flex-col gap-1">
+    <span className="flex min-w-32 flex-col gap-1">
       <span className="flex items-baseline justify-between gap-2 tabular-nums">
         {formatDuration(seconds)}
         <span

@@ -46,10 +46,10 @@ export function TimerBar() {
           if (!running && !busy) start({ ...next, description });
         }}
       />
-      <div className="flex min-w-0 items-center gap-1">
+      <div className="flex min-w-0 flex-1 items-center gap-1 md:flex-none!">
         <ProjectPicker
           value={what.projectId}
-          className="max-w-44 xl:max-w-72!"
+          className="min-w-0 max-w-44 xl:max-w-72!"
           onPick={change}
         />
         <TagPicker value={what.tags} onPick={(tags) => change({ tags })} />
@@ -58,7 +58,7 @@ export function TimerBar() {
           onPick={(billable) => change({ billable })}
         />
       </div>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-none items-center gap-2">
         {running ? (
           <>
             <Clock since={running.start} />
@@ -181,7 +181,7 @@ function Description({
   };
 
   return (
-    <div className="relative min-w-0 flex-1 basis-full md:basis-40!">
+    <div className="relative min-w-0 flex-1 basis-full! md:basis-40!">
       <input
         className="tt-timer-text"
         role="combobox"
