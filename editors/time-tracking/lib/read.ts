@@ -8,7 +8,11 @@ import {
 
 type Docs = readonly PHDocument[];
 
-export type Workspace = { id: string; currency: string } & WorkspaceState;
+export type Workspace = {
+  id: string;
+  currency: string;
+  otherNames?: ReadonlyMap<string, string>;
+} & WorkspaceState;
 export type Sheet = { id: string } & TimesheetState;
 
 export interface Person {

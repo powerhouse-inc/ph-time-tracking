@@ -6,6 +6,7 @@ import { Toaster } from "./components/toaster.js";
 import { editorConfig } from "./config.js";
 import { AccessGate, Notice } from "./data/access-gate.js";
 import { DriveDataProvider } from "./data/drive-data.js";
+import { ProfileProvider } from "./lib/use-profiles.js";
 
 /** The app's root. It stays when a document of the drive is opened: the app is how those are read. */
 export default function Editor({ document }: EditorProps) {
@@ -17,7 +18,9 @@ export default function Editor({ document }: EditorProps) {
       <AccessGate driveId={driveId}>
         <Suspense fallback={<Notice title="Loading your time…" />}>
           <DriveDataProvider driveId={driveId}>
-            <AppShell />
+            <ProfileProvider>
+              <AppShell />
+            </ProfileProvider>
           </DriveDataProvider>
         </Suspense>
       </AccessGate>

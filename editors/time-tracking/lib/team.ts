@@ -1,11 +1,8 @@
 /** Everybody's time side by side, for the people who run the team. */
-import type {
-  Member,
-  WorkspaceState,
-} from "document-models/timetracking-workspace";
+import type { Member } from "document-models/timetracking-workspace";
 import type { RunningEntry } from "document-models/timesheet";
 import { shortAddress } from "./address.js";
-import type { Sheet } from "./read.js";
+import type { Sheet, Workspace } from "./read.js";
 import { sumOf, type Range, type Row, type Sum } from "./report.js";
 import { addDays, dayOf, localDayKey, totalSeconds } from "./time.js";
 
@@ -39,7 +36,7 @@ function weeksOfWork({ from, to }: Range): number {
  * time in the period or a running timer: hours of someone who left still count.
  */
 export function teamTime(
-  { members }: WorkspaceState,
+  { members, otherNames }: Pick<Workspace, "members" | "otherNames">,
   sheets: readonly Sheet[],
   /** All rows there are, newest first. */
   rows: readonly Row[],
@@ -62,7 +59,7 @@ export function teamTime(
     return {
       ...sumOf(own),
       address,
-      name: member?.name ?? shortAddress(address),
+      name: member?.name ?? otherNames?.get(address) ?? shortAddress(address),
       member,
       sheetId: sheet?.id,
       running: sheet?.running ?? undefined,

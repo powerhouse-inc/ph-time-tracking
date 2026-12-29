@@ -51,8 +51,7 @@ type Backend =
 
 interface DriveData {
   backend: Backend;
-  /** False for a view-only member. */
-  writable: boolean;
+  mayChange: boolean | undefined;
 }
 
 const DriveContext = createContext<DriveData | undefined>(undefined);
@@ -110,8 +109,8 @@ function useKeptCurrent(backend: Backend) {
   }, [backend]);
 }
 
-/** Whether the person may change a server drive; true until the server says otherwise. */
-function useMayChange(backend: Backend, me: string): boolean {
+/** Whether the person may change a server drive; undefined while the answer is unknown. */
+function useMayChange(backend: Backend, me: string) {
   const [answer, setAnswer] = useState<{ key: string; may?: boolean }>();
   const key =
     backend.kind === "server"
@@ -127,7 +126,8 @@ function useMayChange(backend: Backend, me: string): boolean {
       current = false;
     };
   }, [backend, key]);
-  return answer?.key !== key || answer.may !== false;
+  if (backend.kind === "connect") return true;
+  return answer?.key === key ? answer.may : undefined;
 }
 
 /** Decides where the drive's documents come from, keeps them current, and opens the way to write them. */
@@ -153,8 +153,9 @@ export function DriveDataProvider({
     [home, driveId, me],
   );
   useKeptCurrent(backend);
-  const writable = useMayChange(backend, me);
-  const value = useMemo(() => ({ backend, writable }), [backend, writable]);
+  const mayChange = useMayChange(backend, me);
+  const writable = mayChange !== false;
+  const value = useMemo(() => ({ backend, mayChange }), [backend, mayChange]);
   useLayoutEffect(
     () => connect(connectionFor(backend, writable)),
     [backend, writable],
@@ -279,7 +280,12 @@ export function useServerDrive() {
 
 /** Whether the person may change the drive; true until its server says otherwise. */
 export function useDriveWritable(): boolean {
-  return useDrive().writable;
+  return useDrive().mayChange !== false;
+}
+
+/** Automatic writes wait for permission on a server drive. */
+export function useWriteConfirmed(): boolean {
+  return useDrive().mayChange === true;
 }
 
 /** The server that keeps the drive; undefined for one that is only in this browser. */

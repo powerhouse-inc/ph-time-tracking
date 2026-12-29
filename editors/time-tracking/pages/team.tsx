@@ -1,9 +1,9 @@
 import { Archive, RotateCcw } from "lucide-react";
-import type { Role } from "document-models/timetracking-workspace";
-import { useMemo, useState, type SubmitEvent } from "react";
+import { useMemo, useState } from "react";
+import { AddMember, RoleSelect } from "../components/add-member.js";
+import { Avatar } from "../components/avatar.js";
 import {
   ArchivedSwitch,
-  Avatar,
   InlineText,
   hasWords,
   PageHeader,
@@ -12,15 +12,10 @@ import {
 import { sameAddress } from "../lib/address.js";
 import { workspaceApi } from "../lib/api.js";
 import { groupsOf } from "../lib/report.js";
-import { ROLE_NAMES } from "../lib/roles.js";
 import { useMe, useRows, useWorkspace } from "../lib/space.js";
 import { formatDuration, startOfWeek } from "../lib/time.js";
 import { toast } from "../lib/toast.js";
-import { useBusy } from "../lib/use-busy.js";
-import { emptied } from "../lib/use-draft.js";
 
-const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
-const NOT_AN_ADDRESS = "A wallet address is 0x and 40 letters or digits.";
 const refuse = (message: string) => toast(message, { kind: "error" });
 
 export default function TeamPage() {
@@ -73,16 +68,23 @@ export default function TeamPage() {
                   >
                     <td className="py-1.5!">
                       <span className="flex min-w-44 items-center gap-2">
-                        <Avatar name={member.name} />
-                        <InlineText
-                          className="font-medium"
-                          label={`Name of ${member.name}`}
-                          value={member.name}
-                          required
-                          onSave={(name) =>
-                            workspaceApi.updateMember(id, member.id, { name })
-                          }
+                        <Avatar
+                          name={member.name}
+                          address={member.address ?? null}
                         />
+                        {member.renownName === null ? (
+                          <InlineText
+                            className="font-medium"
+                            label={`Name of ${member.name}`}
+                            value={member.name}
+                            required
+                            onSave={(name) =>
+                              workspaceApi.updateMember(id, member.id, { name })
+                            }
+                          />
+                        ) : (
+                          <span className="font-medium">{member.name}</span>
+                        )}
                         {sameAddress(member.address, me?.address) && (
                           <span className="text-xs text-tt-muted">You</span>
                         )}
@@ -99,19 +101,9 @@ export default function TeamPage() {
                       />
                     </td>
                     <td className="px-2! py-1.5!">
-                      <InlineText
-                        className="min-w-88 font-mono text-xs!"
-                        label={`Wallet address of ${member.name}`}
-                        placeholder="Without one, their time has no name"
-                        value={member.address ?? ""}
-                        onSave={(address) =>
-                          address && !ADDRESS.test(address)
-                            ? refuse(NOT_AN_ADDRESS)
-                            : workspaceApi.updateMember(id, member.id, {
-                                address: address.toLowerCase() || null,
-                              })
-                        }
-                      />
+                      <span className="font-mono text-xs whitespace-nowrap select-text">
+                        {member.address ?? "–"}
+                      </span>
                     </td>
                     <td className="px-2! py-1.5!">
                       <InlineText
@@ -165,107 +157,12 @@ export default function TeamPage() {
         onSwitch={() => setShowArchived((shown) => !shown)}
       />
       <p className="mt-4 max-w-2xl text-xs text-tt-muted">
-        Admins run the team and can correct everybody’s time. Managers and
-        billing see everybody’s time and set up projects. Members see their own.
-        Whether someone can open this space at all is set in the space’s own
-        access settings.
+        Names and pictures come from Renown. You can enter a name when Renown
+        has none. Admins run the team and can correct everybody’s time. Managers
+        and billing see everybody’s time and set up projects. Members see their
+        own. Whether someone can open this space at all is set in the space’s
+        own access settings.
       </p>
     </>
-  );
-}
-
-function RoleSelect({
-  label,
-  value,
-  onPick,
-  className,
-}: {
-  label: string;
-  value: Role;
-  onPick: (role: Role) => void;
-  className: string;
-}) {
-  return (
-    <select
-      className={className}
-      aria-label={label}
-      value={value}
-      onChange={(event) => onPick(event.target.value as Role)}
-    >
-      {Object.entries(ROLE_NAMES).map(([role, name]) => (
-        <option key={role} value={role}>
-          {name}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-function AddMember() {
-  const { id, members } = useWorkspace();
-  const [name, setName] = useState("");
-  const [address, setAddress] = useState("");
-  const [role, setRole] = useState<Role>("MEMBER");
-  const [busy, run] = useBusy();
-  const typed = address.trim();
-  const known = members.find((m) => sameAddress(m.address, typed));
-  const problem =
-    typed && !ADDRESS.test(typed)
-      ? NOT_AN_ADDRESS
-      : known && `This is the address of ${known.name}.`;
-
-  const add = (event: SubmitEvent) => {
-    event.preventDefault();
-    if (busy || problem || !name.trim()) return;
-    run(async () => {
-      await workspaceApi.addMember(id, {
-        name: name.trim(),
-        address: typed.toLowerCase() || null,
-        role,
-        weeklyHours: null,
-      });
-      setName(emptied(name, ""));
-      setAddress(emptied(address, ""));
-      setRole(emptied<Role>(role, "MEMBER"));
-    });
-  };
-
-  return (
-    <form
-      onSubmit={add}
-      className="tt-card mb-4 flex flex-wrap items-start gap-2 p-3"
-    >
-      <input
-        className="tt-input min-w-0 flex-1 basis-40!"
-        aria-label="Name"
-        placeholder="Name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
-      <div className="flex min-w-0 flex-[2] basis-60! flex-col gap-1">
-        <input
-          className="tt-input w-full"
-          aria-label="Wallet address"
-          aria-invalid={!!problem}
-          placeholder="Wallet address: 0x…"
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-        />
-        {problem && <span className="text-xs text-tt-bad">{problem}</span>}
-      </div>
-      <RoleSelect
-        className="tt-input"
-        label="Role"
-        value={role}
-        onPick={setRole}
-      />
-      <button
-        type="submit"
-        className="tt-btn-primary"
-        disabled={busy || !!problem || !name.trim()}
-      >
-        Add
-      </button>
-    </form>
   );
 }

@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { printedEntries, printedSummary, printedTeam } from "./pdf/printed.js";
 import { reportPdf } from "./pdf/save-report.js";
 import type { Sheet, Workspace } from "./read.js";
-import { rowsOf } from "./report.js";
+import { newAddress } from "./address.js";
+import { namedWorkspace, namesToSave } from "./names.js";
+import { csvOf, rowsOf } from "./report.js";
 import { teamTime } from "./team.js";
 
 const member = (name: string, more: Partial<Member> = {}): Member => ({
@@ -133,4 +135,107 @@ describe("a report on paper", () => {
       expect(file.length).toBeGreaterThan(5000);
     }
   });
+});
+
+describe("the names the team sees", () => {
+  const stored = {
+    ...workspace,
+    members: [
+      member("first"),
+      member("second", { address: "0x12F1C5" }),
+      member("third", { address: "0x34f1c5" }),
+      member("manual"),
+    ],
+  };
+  const names = new Map([
+    ["0xfirst", "Frank"],
+    ["0x12f1c5", "frank"],
+    ["0x34f1c5", "Frank"],
+    ["0xmanual", null],
+    ["0xeve", "Eve"],
+  ]);
+  const shown = namedWorkspace(stored, names, ["0xeve"]);
+
+  it("keeps the first name plain and extends shared endings as needed", () => {
+    expect(shown.members.map((m) => m.name)).toEqual([
+      "Frank",
+      "frank (f1c5)",
+      "Frank (34f1c5)",
+      "manual",
+    ]);
+    expect(stored.members[0].name).toBe("first");
+    expect(namedWorkspace(shown, names, []).members).toEqual(shown.members);
+  });
+
+  it("includes guests in reports without putting them on the team", () => {
+    const sheets = [sheet("first", 8), sheet("eve", 9)];
+    const rows = rowsOf(sheets, shown);
+    expect(csvOf(rows)).toContain("Eve,");
+    expect(
+      printedEntries("Studio", rows, week, undefined).rows[0].cells,
+    ).toContain("Eve");
+    expect(teamTime(shown, sheets, rows, week, now).at(-1)).toMatchObject({
+      name: "Eve",
+      member: undefined,
+    });
+  });
+
+  it("only sends changed names once for an admin with write access", () => {
+    const sent = new Map<string, string>();
+    const changes = (controls: boolean, writable: boolean) =>
+      namesToSave(stored, shown, controls, writable, sent);
+    expect(changes(false, true)).toEqual([]);
+    expect(changes(true, false)).toEqual([]);
+    expect(changes(true, true)).toEqual([
+      { id: "first", name: "Frank" },
+      { id: "second", name: "frank (f1c5)" },
+      { id: "third", name: "Frank (34f1c5)" },
+    ]);
+    expect(changes(true, true)).toEqual([]);
+    expect(namesToSave(shown, shown, true, true, sent)).toEqual([]);
+    const renamed = namedWorkspace(shown, new Map([["0xfirst", "Ada"]]), []);
+    expect(namesToSave(shown, renamed, true, true, sent)).toEqual([
+      { id: "first", name: "Ada" },
+    ]);
+  });
+});
+
+it("requires a fresh wallet and refuses archived members too", () => {
+  const address = "0x" + "AB".repeat(20);
+  const known = member("Sam", { status: "ARCHIVED", address });
+  expect(newAddress(" ", [])).toEqual({});
+  expect(newAddress("0x12", []).problem).toContain("40");
+  expect(newAddress(address.toLowerCase(), [known])).toEqual({
+    problem: "This is the address of Sam.",
+  });
+  expect(newAddress(" " + address, [])).toEqual({
+    address: address.toLowerCase(),
+  });
+});
+
+it("leaves the wallet out of a member update even when the caller passes a whole record", async () => {
+  const { connect } = await import("../data/connection.js");
+  const { workspaceApi } = await import("./api.js");
+  const close = connect({
+    documents: async () => [],
+    held: () => [],
+    create: async () => "unused",
+    write: async (_, actions) => {
+      expect(actions[0].input).toEqual({
+        id: "a",
+        name: "Ada",
+        status: "ACTIVE",
+        weeklyHours: 32,
+      });
+    },
+  });
+  try {
+    await workspaceApi.updateMember(
+      "w",
+      "a",
+      member("Ada", { weeklyHours: 32 }),
+    );
+  } finally {
+    close();
+  }
 });

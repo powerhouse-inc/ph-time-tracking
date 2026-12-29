@@ -6,7 +6,8 @@ import { PdfButton } from "../components/pdf-button.js";
 import { Progress } from "../components/progress.js";
 import { RangePicker } from "../components/report-filters.js";
 import { Stats } from "../components/report-summary.js";
-import { Avatar, Dot, PageHeader } from "../components/ui.js";
+import { Avatar } from "../components/avatar.js";
+import { Dot, PageHeader } from "../components/ui.js";
 import { NEUTRAL } from "../lib/colors.js";
 import { printedTeam } from "../lib/pdf/printed.js";
 import { barsOf, formatAmount, groupsOf, thisWeek } from "../lib/report.js";
@@ -119,7 +120,7 @@ function WorkingNow({ person }: { person: PersonTime }) {
   const project = projectOf(running);
   return (
     <li className="flex items-center gap-3 rounded-lg bg-tt-hover px-3 py-2.5">
-      <Avatar name={name} size={34} />
+      <Avatar address={person.address} name={name} size={34} />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">
           {name} · {running.description || "No description"}
@@ -174,7 +175,7 @@ function PersonRows({ person }: { person: PersonTime }) {
               size={16}
               className={`flex-none text-tt-muted ${open ? "rotate-90" : ""}`}
             />
-            <Avatar name={name} />
+            <Avatar address={person.address} name={name} />
             <span className="min-w-0">
               <span className="block truncate font-medium">{name}</span>
               <span className="block text-xs text-tt-muted">

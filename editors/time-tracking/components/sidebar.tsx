@@ -2,7 +2,7 @@ import { memberOf, ROLE_NAMES } from "../lib/roles.js";
 import { useRights, useMe, useWorkspace } from "../lib/space.js";
 import { Link, usePathname } from "../nav.js";
 import { mayOpen, MENU, pageAt, TIME_VIEWS } from "../pages/list.js";
-import { Avatar } from "./ui.js";
+import { Avatar } from "./avatar.js";
 
 /** The pages, and who is signed in. */
 export function Sidebar({ onPick }: { onPick?: () => void }) {
@@ -48,7 +48,7 @@ export function Sidebar({ onPick }: { onPick?: () => void }) {
       </nav>
       {me && (
         <div className="flex items-center gap-2.5 border-t border-tt-sideon px-4 py-3">
-          <Avatar name={me.name} size={30} />
+          <Avatar address={me.address} name={me.name} size={30} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium">{me.name}</div>
             <div className="truncate text-xs text-tt-sidemuted">

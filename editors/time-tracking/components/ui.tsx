@@ -1,25 +1,6 @@
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import type { InputHTMLAttributes, ReactNode } from "react";
-import { colorFor } from "../lib/colors.js";
 import { useDraft } from "../lib/use-draft.js";
-
-/** A person's first letter on a colour of their own. */
-export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
-  return (
-    <span
-      aria-hidden
-      className="inline-flex flex-none items-center justify-center rounded-full font-semibold text-white"
-      style={{
-        width: size,
-        height: size,
-        background: colorFor(name),
-        fontSize: size * 0.42,
-      }}
-    >
-      {name.slice(0, 1).toUpperCase()}
-    </span>
-  );
-}
 
 export function Dot({ color }: { color: string }) {
   return (

@@ -14,9 +14,16 @@ import {
   useDriveDocuments,
   useDriveWritable,
   useServerDrive,
+  useWriteConfirmed,
 } from "../data/drive-data.js";
 import { APP_ICON, isIconDue } from "./app-icon.js";
-import { setIcon, setTimeZone, timeLog, type TimeLog } from "./api.js";
+import {
+  setIcon,
+  setTimeZone,
+  timeLog,
+  workspaceApi,
+  type TimeLog,
+} from "./api.js";
 import { sameAddress, shortAddress } from "./address.js";
 import {
   readSheets,
@@ -25,6 +32,9 @@ import {
   type Sheet,
   type Workspace,
 } from "./read.js";
+import { namedWorkspace, namesToSave, type NamedWorkspace } from "./names.js";
+import { tidy } from "./renown.js";
+import { useNames, useProfileName } from "./use-profiles.js";
 import { rowsOf, type Row } from "./report.js";
 import { rightsIn, type Rights } from "./roles.js";
 
@@ -38,10 +48,13 @@ export function useMaybeWorkspace(): Workspace | undefined {
 export function usePerson(workspace?: Workspace): Person | undefined {
   const user = useUser();
   const address = user?.address.toLowerCase();
+  const renown = useProfileName(address);
   const name =
     workspace?.members.find((m) => sameAddress(m.address, address))?.name ??
-    user?.ens?.name ??
-    user?.profile?.username ??
+    workspace?.otherNames?.get(address ?? "") ??
+    renown ??
+    tidy(user?.ens?.name) ??
+    tidy(user?.profile?.username) ??
     (address && shortAddress(address));
   return useMemo(
     () => (address && name ? { address, name } : undefined),
@@ -50,7 +63,7 @@ export function usePerson(workspace?: Workspace): Person | undefined {
 }
 
 interface Space {
-  workspace: Workspace;
+  workspace: NamedWorkspace;
   projects: ReadonlyMap<string, Project>;
   sheets: Sheet[];
   me: Person | undefined;
@@ -64,7 +77,7 @@ const SpaceContext = createContext<Space | undefined>(undefined);
 
 /** Reads the drive once for everything on the screen. */
 export function SpaceProvider({
-  workspace,
+  workspace: stored,
   children,
 }: {
   workspace: Workspace;
@@ -72,20 +85,63 @@ export function SpaceProvider({
 }) {
   const documents = useDriveDocuments();
   const writable = useDriveWritable();
+  const address = useUser()?.address.toLowerCase();
+  const rights = useMemo(() => rightsIn(stored, address), [stored, address]);
+  const sheets = useMemo(() => readSheets(documents), [documents]);
+  const owners = useMemo(
+    () =>
+      rights.manages
+        ? sheets.flatMap((s) => s.ownerAddress?.toLowerCase() ?? [])
+        : [address ?? ""],
+    [sheets, rights.manages, address],
+  );
+  const addresses = useMemo(
+    () =>
+      stored.members.map((m) => m.address?.toLowerCase() ?? "").concat(owners),
+    [stored, owners],
+  );
+  const names = useNames(addresses);
+  const workspace = useMemo(
+    () => namedWorkspace(stored, names, owners),
+    [stored, names, owners],
+  );
   const me = usePerson(workspace);
-  const space = useMemo((): Space => {
-    const sheets = readSheets(documents);
-    return {
+  useSaveNames(stored, workspace, rights.controls);
+  const space = useMemo(
+    (): Space => ({
       workspace,
       projects: new Map(workspace.projects.map((p) => [p.id, p])),
       sheets,
       me,
       mine: sheets.find((s) => sameAddress(s.ownerAddress, me?.address)),
-      rights: rightsIn(workspace, me?.address),
+      rights,
       writable,
-    };
-  }, [workspace, documents, me, writable]);
+    }),
+    [workspace, sheets, me, writable, rights],
+  );
   return <SpaceContext value={space}>{children}</SpaceContext>;
+}
+
+function useSaveNames(
+  stored: Workspace,
+  shown: NamedWorkspace,
+  controls: boolean,
+) {
+  const writable = useWriteConfirmed();
+  const sent = useRef(new Map<string, string>());
+  useEffect(() => {
+    const save = () => {
+      if (document.hidden) return;
+      const due = namesToSave(stored, shown, controls, writable, sent.current);
+      for (const { id, name } of due)
+        workspaceApi
+          .updateMember(stored.id, id, { name })
+          .catch(() => undefined);
+    };
+    save();
+    document.addEventListener("visibilitychange", save);
+    return () => document.removeEventListener("visibilitychange", save);
+  }, [stored, shown, controls, writable]);
 }
 
 function useSpace(): Space {

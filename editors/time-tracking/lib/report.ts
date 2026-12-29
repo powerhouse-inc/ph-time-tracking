@@ -36,7 +36,8 @@ export function rowsOf(
     projects,
     clients,
     members,
-  }: Pick<Workspace, "projects" | "clients" | "members">,
+    otherNames,
+  }: Pick<Workspace, "projects" | "clients" | "members" | "otherNames">,
 ): Row[] {
   const projectOf = new Map(projects.map((p) => [p.id, p]));
   const clientOf = new Map(clients.map((c) => [c.id, c]));
@@ -45,6 +46,7 @@ export function rowsOf(
       const owner = sheet.ownerAddress?.toLowerCase() ?? "";
       const person =
         members.find((m: Member) => sameAddress(m.address, owner))?.name ??
+        otherNames?.get(owner) ??
         (owner ? shortAddress(owner) : "Nobody");
       return sheet.entries.map((entry): Row => {
         const project = projectOf.get(entry.projectId ?? "");

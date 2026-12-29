@@ -2,6 +2,7 @@ import { RenownAuthButton } from "@powerhousedao/reactor-browser";
 import { useState, type SubmitEvent } from "react";
 import { Notice } from "../data/access-gate.js";
 import { useDriveWritable } from "../data/drive-data.js";
+import { shortAddress } from "../lib/address.js";
 import { setUpWorkspace } from "../lib/api.js";
 import { useAppIcon, usePerson } from "../lib/space.js";
 import { useBusy } from "../lib/use-busy.js";
@@ -11,9 +12,9 @@ export function FirstRun() {
   const me = usePerson();
   const writable = useDriveWritable();
   const [name, setName] = useState("");
-  const [own, setOwn] = useState(
-    me && !me.name.startsWith("0x") ? me.name : "",
-  );
+  const [typed, setTyped] = useState<string>();
+  const own =
+    typed ?? (me && me.name !== shortAddress(me.address) ? me.name : "");
   const [busy, run] = useBusy();
   useAppIcon(!!me);
 
@@ -60,7 +61,7 @@ export function FirstRun() {
             required
             className="tt-input"
             value={own}
-            onChange={(e) => setOwn(e.target.value)}
+            onChange={(e) => setTyped(e.target.value)}
           />
         </label>
         <button
