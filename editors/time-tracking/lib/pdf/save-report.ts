@@ -69,7 +69,6 @@ export function reportPdf(report: PrintedReport): jsPDF {
       .text(printable(text), x, y, { align, maxWidth: width - 2 * EDGE });
 
   pdf.setProperties({ title: report.title });
-  pdf.setFillColor(PINK).rect(0, 0, width, 6, "F");
   let y = 52;
   write(report.title, EDGE, y, 20, { bold: true });
   for (const line of report.about) {
