@@ -127,8 +127,25 @@ function dateOf(text: string, order?: DateOrder) {
     : NaN;
 }
 
-const EXPORT =
-  "Export time entries from Toggl’s Detailed report as CSV with start date, start time and either end date and time or duration.";
+/** What newer exports call a column, by the name older ones have for it. */
+const NEWER: Record<string, string> = {
+  user: "member",
+  "end date": "stop date",
+  "end time": "stop time",
+};
+
+/** Why a file has no time entries to take; undefined for one that may have. */
+function refusal(columns: ReadonlySet<string>) {
+  const has = (...names: string[]) =>
+    names.every((name) => columns.has(name) || columns.has(NEWER[name] ?? ""));
+  if (has("start date", "start time"))
+    return has("duration") || has("end date", "end time")
+      ? undefined
+      : "This file doesn’t say when the work ended. Export Toggl’s Detailed report with its end or its duration.";
+  return has("duration")
+    ? "This report has totals only, not when the work was done. Export Toggl’s Detailed report instead of the Summary."
+    : "This isn’t Toggl’s Detailed report. Export that one as CSV.";
+}
 
 export function readToggl(
   files: readonly TogglFile[],
@@ -137,25 +154,22 @@ export function readToggl(
 ) {
   const rows: TogglRow[] = [];
   const issues: (Source & { reason: string })[] = [];
+  const refused: { file: string; reason: string }[] = [];
   const pending: (Source & { get: (column: string) => string })[] = [];
   const dates = new Set<string>();
   for (const { name: file, text } of files) {
     const lines = records(text);
     const head = lines.next().value;
+    if (!head) {
+      refused.push({ file, reason: "This file is empty." });
+      continue;
+    }
     const columns = new Map(
-      head?.cells.map((cell, i) => [cell.trim().toLowerCase(), i]),
+      head.cells.map((cell, i) => [cell.trim().toLowerCase(), i]),
     );
-    if (
-      !head ||
-      head.invalid ||
-      !columns.has("start date") ||
-      !columns.has("start time") ||
-      !(
-        columns.has("duration") ||
-        (columns.has("end date") && columns.has("end time"))
-      )
-    ) {
-      issues.push({ file, line: head?.line ?? 1, reason: EXPORT });
+    const reason = refusal(new Set(head.invalid ? [] : columns.keys()));
+    if (reason) {
+      refused.push({ file, reason });
       continue;
     }
     for (const { line, cells, invalid } of lines) {
@@ -167,7 +181,9 @@ export function readToggl(
         });
         continue;
       }
-      const get = (column: string) => cells[columns.get(column) ?? -1] ?? "";
+      const get = (column: string) =>
+        cells[columns.get(column) ?? columns.get(NEWER[column] ?? "") ?? -1] ??
+        "";
       dates.add(get("start date").trim());
       dates.add(get("end date").trim());
       pending.push({ file, line, get });
@@ -190,7 +206,7 @@ export function readToggl(
     } else ambiguous.push(text);
   }
   const needsOrder = ambiguous.length > 0 && evidence.size !== 1;
-  if (needsOrder && !order) return { rows, issues, needsOrder };
+  if (needsOrder && !order) return { rows, issues, refused, needsOrder };
   const selected = evidence.size === 1 ? [...evidence][0] : order;
   for (const text of ambiguous) days.set(text, dateOf(text, selected));
   const clock = isZone(zone) ? clockIn(zone) : undefined;
@@ -250,5 +266,5 @@ export function readToggl(
     });
   }
   issues.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
-  return { rows, issues, needsOrder };
+  return { rows, issues, refused, needsOrder };
 }

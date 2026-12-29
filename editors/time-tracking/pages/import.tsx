@@ -249,7 +249,7 @@ function Check({
   const [zone, setZone] = useState(here);
   const [order, setOrder] = useState<DateOrder>();
   const [chosen, setChosen] = useState(new Map<string, string>());
-  const { rows, issues, needsOrder } = useMemo(
+  const { rows, issues, refused, needsOrder } = useMemo(
     () => readToggl(selection.files, zone, order),
     [selection, zone, order],
   );
@@ -292,38 +292,47 @@ function Check({
             Choose other files
           </button>
         </div>
+        {refused.map(({ file, reason }) => (
+          <p key={file} role="alert" className="wrap-anywhere">
+            <span className="font-medium">{file}</span>
+            <br />
+            {reason}
+          </p>
+        ))}
         {summary && <p>{summary}</p>}
-        <div className="grid gap-3 sm:grid-cols-2!">
-          <label className="tt-field">
-            Time zone of the export
-            <select
-              className="tt-input"
-              value={zone}
-              onChange={(e) => setZone(e.target.value)}
-            >
-              {zones.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </label>
-          {needsOrder && (
+        {(rows.length > 0 || needsOrder) && (
+          <div className="grid gap-3 sm:grid-cols-2!">
             <label className="tt-field">
-              Order of day and month
+              Time zone of the export
               <select
                 className="tt-input"
-                value={order ?? ""}
-                onChange={(e) => setOrder(e.target.value as DateOrder)}
+                value={zone}
+                onChange={(e) => setZone(e.target.value)}
               >
-                <option value="" disabled>
-                  Choose the date order
-                </option>
-                <option value="day">Day first · 31/12/2025</option>
-                <option value="month">Month first · 12/31/2025</option>
+                {zones.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
               </select>
             </label>
-          )}
-        </div>
-        {!rows.length && !(needsOrder && !order) && (
+            {needsOrder && (
+              <label className="tt-field">
+                Order of day and month
+                <select
+                  className="tt-input"
+                  value={order ?? ""}
+                  onChange={(e) => setOrder(e.target.value as DateOrder)}
+                >
+                  <option value="" disabled>
+                    Choose the date order
+                  </option>
+                  <option value="day">Day first · 31/12/2025</option>
+                  <option value="month">Month first · 12/31/2025</option>
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+        {!rows.length && !refused.length && !(needsOrder && !order) && (
           <p>No time entries could be read.</p>
         )}
       </section>
@@ -397,65 +406,67 @@ function Check({
           </p>
         </section>
       )}
-      <section className="tt-card flex flex-col gap-3 p-4 wrap-anywhere">
-        <NewNames items={plan.clients} label="clients" />
-        <NewNames items={plan.projects} label="projects" />
-        {rows.length > 0 && (
-          <p>
-            {number(plan.duplicates)} already here or repeated ·{" "}
-            {number(plan.omitted)} left out
-          </p>
-        )}
-        {issues.length > 0 && (
-          <details>
-            <summary className="cursor-pointer font-medium">
-              Couldn’t read {some(issues.length, "line")}
-            </summary>
-            <Pages items={issues} unit="problems">
-              {(visible) =>
-                visible.map(({ file, line, reason }, i) => (
-                  <p key={i} className="mt-2 text-sm">
-                    {file}, line {line} · {reason}
+      {(rows.length > 0 || issues.length > 0) && (
+        <section className="tt-card flex flex-col gap-3 p-4 wrap-anywhere">
+          <NewNames items={plan.clients} label="clients" />
+          <NewNames items={plan.projects} label="projects" />
+          {rows.length > 0 && (
+            <p>
+              {number(plan.duplicates)} already here or repeated ·{" "}
+              {number(plan.omitted)} left out
+            </p>
+          )}
+          {issues.length > 0 && (
+            <details>
+              <summary className="cursor-pointer font-medium">
+                Couldn’t read {some(issues.length, "line")}
+              </summary>
+              <Pages items={issues} unit="problems">
+                {(visible) =>
+                  visible.map(({ file, line, reason }, i) => (
+                    <p key={i} className="mt-2 text-sm">
+                      {file}, line {line} · {reason}
+                    </p>
+                  ))
+                }
+              </Pages>
+            </details>
+          )}
+          {plan.entries.length > 0 && (
+            <>
+              <h3 className="font-semibold">
+                First entries in your local time · {here}
+              </h3>
+              {plan.entries.slice(0, 3).map(({ entry, owner, project }) => (
+                <div key={entry.id} className="text-sm">
+                  <p>
+                    {owner.name} · {new Date(entry.start).toLocaleString()} –{" "}
+                    {new Date(entry.end).toLocaleString()}
                   </p>
-                ))
-              }
-            </Pages>
-          </details>
-        )}
-        {plan.entries.length > 0 && (
-          <>
-            <h3 className="font-semibold">
-              First entries in your local time · {here}
-            </h3>
-            {plan.entries.slice(0, 3).map(({ entry, owner, project }) => (
-              <div key={entry.id} className="text-sm">
-                <p>
-                  {owner.name} · {new Date(entry.start).toLocaleString()} –{" "}
-                  {new Date(entry.end).toLocaleString()}
-                </p>
-                <p className="line-clamp-2 text-tt-muted">
-                  {[
-                    project,
-                    entry.description,
-                    ...entry.tags,
-                    entry.billable ? "Billable" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              </div>
-            ))}
-          </>
-        )}
-        <button
-          type="button"
-          className="tt-btn-primary self-start"
-          disabled={!writable || !plan.entries.length}
-          onClick={() => onImport(plan)}
-        >
-          Import {countOf(plan.entries.length)}
-        </button>
-      </section>
+                  <p className="line-clamp-2 text-tt-muted">
+                    {[
+                      project,
+                      entry.description,
+                      ...entry.tags,
+                      entry.billable ? "Billable" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+              ))}
+            </>
+          )}
+          <button
+            type="button"
+            className="tt-btn-primary self-start"
+            disabled={!writable || !plan.entries.length}
+            onClick={() => onImport(plan)}
+          >
+            Import {countOf(plan.entries.length)}
+          </button>
+        </section>
+      )}
     </>
   );
 }

@@ -94,8 +94,45 @@ it("refuses summaries, missing columns, invalid dates, reversed spans and missin
     "UTC",
   );
   expect(result.rows).toHaveLength(1);
-  expect(result.issues.map((i) => i.line)).toEqual([1, 1, 2, 3, 4, 5]);
-  expect(result.issues[0].reason).toContain("Detailed");
+  expect(result.issues.map((i) => i.line)).toEqual([2, 3, 4, 5]);
+  expect(result.refused).toMatchObject([
+    { file: "summary.csv", reason: expect.stringContaining("totals only") },
+    { file: "missing.csv", reason: expect.stringContaining("ended") },
+  ]);
+  const { refused } = readToggl(
+    [
+      file(
+        "Project,Member,Email,Duration,Duration %\nAcme,Ada,a@b.c,1:00:00,9",
+      ),
+      file("Name,Phone\nAda,1"),
+      file(""),
+    ],
+    "UTC",
+  );
+  expect(refused.map(({ reason }) => reason)).toMatchObject([
+    expect.stringContaining("instead of the Summary"),
+    expect.stringContaining("isn’t Toggl’s Detailed"),
+    expect.stringContaining("empty"),
+  ]);
+});
+
+it("knows the columns of newer exports", () => {
+  const { rows, refused } = readToggl(
+    [
+      file(
+        "Member,Email,Project,Start date,Start time,Stop date,Stop time\nAda,a@b.c,Web,2026-12-01,23:30:00,2026-12-02,00:15:00",
+      ),
+    ],
+    "UTC",
+  );
+  expect(refused).toEqual([]);
+  expect(rows).toMatchObject([
+    {
+      name: "Ada",
+      start: "2026-12-01T23:30:00.000Z",
+      end: "2026-12-02T00:15:00.000Z",
+    },
+  ]);
 });
 
 it("reads a year of entries", () => {
