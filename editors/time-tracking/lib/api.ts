@@ -1,0 +1,189 @@
+/** Every change the app makes, as actions on the drive's documents. */
+import type { Action } from "document-model";
+import { Timesheet, type TimeEntry } from "document-models/timesheet";
+import {
+  TimetrackingWorkspace,
+  type Client,
+  type Member,
+  type Project,
+  type Role,
+} from "document-models/timetracking-workspace";
+import { connection } from "../data/connection.js";
+import { sameAddress } from "./address.js";
+import { readSheets, readWorkspace, type Person } from "./read.js";
+import type { Span } from "./time.js";
+
+/**
+ * A change the drive did not take. A caller that doesn't catch it leaves it to
+ * the app's shell, which shows its message.
+ */
+export class ChangeRefused extends Error {}
+
+let last: Promise<unknown> = Promise.resolve();
+/**
+ * Runs changes one after the other. Leaving a field saves it and the click that
+ * left it may stop the timer: those two must arrive in that order.
+ */
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const done = last
+    .catch(() => undefined)
+    .then(work)
+    .catch((cause: unknown) => {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      throw new ChangeRefused(message, { cause });
+    });
+  last = done;
+  return done;
+}
+
+const randomId = () => globalThis.crypto.randomUUID();
+const now = () => new Date().toISOString();
+
+/* ---- setting up ---- */
+
+const setup = TimetrackingWorkspace.actions;
+
+export const setUpWorkspace = (name: string, admin: Person) =>
+  inTurn(async () => {
+    const { documents, create, write } = connection();
+    if (readWorkspace(await documents())) return;
+    const id = await create(
+      name,
+      TimetrackingWorkspace.documentModel.global.id,
+    );
+    const me = randomId();
+    await write(id, [
+      setup.setWorkspaceName({ name }),
+      setup.addMember({ id: me, role: "ADMIN", ...admin }),
+      setup.updateMember({ id: me, status: "ACTIVE" }),
+    ]);
+  });
+
+/**
+ * The person's timesheet, made at their first entry. The drive is asked as it
+ * is now: a view may still show it without a sheet made in another tab.
+ */
+async function sheetOf({ address, name }: Person): Promise<string> {
+  const { documents, create, write } = connection();
+  const mine = readSheets(await documents()).find((sheet) =>
+    sameAddress(sheet.ownerAddress, address),
+  );
+  if (mine) return mine.id;
+  const id = await create(
+    `Timesheet of ${name}`,
+    Timesheet.documentModel.global.id,
+  );
+  await write(id, [Timesheet.actions.setOwner({ ownerAddress: address })]);
+  return id;
+}
+
+/* ---- a person's hours ---- */
+
+export type Details = Pick<
+  TimeEntry,
+  "description" | "projectId" | "billable" | "tags"
+>;
+
+const details = ({ description, projectId, billable, tags }: Details) => ({
+  description: description.trim(),
+  projectId: projectId ?? null,
+  billable,
+  tags: [...tags],
+});
+
+/** How one person changes their own hours. */
+export function timeLog(me: Person, sheetId: string | undefined) {
+  const sheet = Timesheet.actions;
+  const change = (...actions: Action[]) =>
+    inTurn(async () =>
+      connection().write(sheetId ?? (await sheetOf(me)), actions),
+    );
+  return {
+    /** Starts the timer; one that runs is stopped and kept. */
+    start: (what: Details, running: boolean) => {
+      const at = now();
+      return change(
+        ...(running ? [sheet.stopTimer({ end: at })] : []),
+        sheet.startTimer({ id: randomId(), start: at, ...details(what) }),
+      );
+    },
+    changeRunning: (patch: Partial<Details> & { start?: string }) =>
+      change(sheet.updateTimer({ ...patch, tags: patch.tags?.slice() })),
+    stop: () => change(sheet.stopTimer({ end: now() })),
+    discard: () => change(sheet.discardTimer({})),
+    add: (what: Details, { start, end }: Span) =>
+      change(sheet.addEntry({ id: randomId(), start, end, ...details(what) })),
+    /** Changes one entry, or the same thing in several. */
+    update: (ids: readonly string[], patch: Partial<Details & Span>) =>
+      change(
+        ...ids.map((id) =>
+          sheet.updateEntry({ id, ...patch, tags: patch.tags?.slice() }),
+        ),
+      ),
+    remove: (entries: readonly TimeEntry[]) =>
+      change(...entries.map(({ id }) => sheet.deleteEntry({ id }))),
+    /** Puts deleted entries back as they were. */
+    restore: (entries: readonly TimeEntry[]) =>
+      change(
+        ...entries.map((entry) =>
+          sheet.addEntry({ ...entry, tags: [...entry.tags] }),
+        ),
+      ),
+  };
+}
+export type TimeLog = ReturnType<typeof timeLog>;
+
+/* ---- projects, clients and people ---- */
+
+const changeWorkspace = (id: string, ...actions: Action[]) =>
+  inTurn(() => connection().write(id, actions));
+
+export type ProjectValues = Omit<Project, "id" | "status">;
+
+export const workspaceApi = {
+  rename: (id: string, name: string) =>
+    changeWorkspace(id, setup.setWorkspaceName({ name })),
+  setCurrency: (id: string, currency: string) =>
+    changeWorkspace(id, setup.setCurrency({ currency })),
+
+  /** Resolves to the new project's id. */
+  addProject: async (id: string, values: ProjectValues) => {
+    const projectId = randomId();
+    await changeWorkspace(id, setup.addProject({ id: projectId, ...values }));
+    return projectId;
+  },
+  updateProject: (
+    id: string,
+    projectId: string,
+    patch: Partial<Omit<Project, "id">>,
+  ) => changeWorkspace(id, setup.updateProject({ id: projectId, ...patch })),
+
+  /** Resolves to the new client's id. */
+  addClient: async (id: string, name: string) => {
+    const clientId = randomId();
+    await changeWorkspace(id, setup.addClient({ id: clientId, name }));
+    return clientId;
+  },
+  updateClient: (
+    id: string,
+    clientId: string,
+    patch: Partial<Pick<Client, "name" | "status">>,
+  ) => changeWorkspace(id, setup.updateClient({ id: clientId, ...patch })),
+
+  /** Adds someone who can start at once: nothing sends or accepts an invitation. */
+  addMember: (id: string, input: Pick<Member, "name" | "address" | "role">) => {
+    const memberId = randomId();
+    return changeWorkspace(
+      id,
+      setup.addMember({ id: memberId, ...input }),
+      setup.updateMember({ id: memberId, status: "ACTIVE" }),
+    );
+  },
+  updateMember: (
+    id: string,
+    memberId: string,
+    patch: Partial<Pick<Member, "name" | "address" | "status">>,
+  ) => changeWorkspace(id, setup.updateMember({ id: memberId, ...patch })),
+  setRole: (id: string, memberId: string, role: Role) =>
+    changeWorkspace(id, setup.setMemberRole({ id: memberId, role })),
+};

@@ -1,6 +1,5 @@
 /**
  * The Timesheet tracking operations of version 1: their errors and reducers.
- * Migrated from the reducers of the legacy document model by ph migrate.
  */
 import {
   AddEntryInput,
@@ -11,6 +10,7 @@ import {
   StopTimerInput,
   timesheetModel,
   UpdateEntryInput,
+  UpdateTimerInput,
 } from "../definition.js";
 import {
   DuplicateEntryIdError,
@@ -20,30 +20,69 @@ import {
   TimerAlreadyRunningError,
 } from "../errors.js";
 
+interface Details {
+  description?: string | null;
+  projectId?: string | null;
+  billable?: boolean | null;
+  tags?: readonly string[] | null;
+}
+
+/** Takes over the details that are given; a project given as null is taken off. */
+function describe(
+  entry: {
+    description: string;
+    projectId?: string | null;
+    billable: boolean;
+    tags: string[];
+  },
+  { description, projectId, billable, tags }: Details,
+) {
+  if (typeof description === "string") entry.description = description;
+  if (projectId !== undefined) entry.projectId = projectId || null;
+  if (typeof billable === "boolean") entry.billable = billable;
+  if (tags) entry.tags = [...tags];
+}
+
+const endsBefore = (end: string, start: string) =>
+  Date.parse(end) < Date.parse(start);
+
 export const timesheetTracking = timesheetModel.module("tracking", {
   description: "Time entry tracking and the live timer.",
   operations: (scopes) => ({
     setOwner: scopes.global({
       input: SetOwnerInput,
-      reduce(state, _input, { action }) {
-        state.ownerAddress = action.input.ownerAddress;
+      reduce(state, input) {
+        state.ownerAddress = input.ownerAddress;
       },
     }),
     startTimer: scopes.global({
       input: StartTimerInput,
       errors: [TimerAlreadyRunningError],
-      reduce(state, _input, { action }) {
+      reduce(state, input) {
         if (state.running) {
           throw new TimerAlreadyRunningError("A timer is already running");
         }
         state.running = {
-          id: action.input.id,
-          description: action.input.description,
-          projectId: action.input.projectId ?? null,
-          start: action.input.start,
-          billable: action.input.billable,
-          tags: action.input.tags,
+          id: input.id,
+          description: input.description,
+          projectId: input.projectId ?? null,
+          start: input.start,
+          billable: input.billable,
+          tags: input.tags,
         };
+      },
+    }),
+    updateTimer: scopes.global({
+      input: UpdateTimerInput,
+      errors: [
+        NoRunningTimerError.describe("There is no running timer to change."),
+      ],
+      reduce(state, input) {
+        if (!state.running) {
+          throw new NoRunningTimerError("No timer is running");
+        }
+        describe(state.running, input);
+        if (input.start) state.running.start = input.start;
       },
     }),
     stopTimer: scopes.global({
@@ -52,14 +91,11 @@ export const timesheetTracking = timesheetModel.module("tracking", {
         NoRunningTimerError.describe("There is no running timer to stop."),
         InvalidTimeRangeError,
       ],
-      reduce(state, _input, { action }) {
+      reduce(state, input) {
         if (!state.running) {
           throw new NoRunningTimerError("No timer is running");
         }
-        if (
-          new Date(action.input.end).getTime() <
-          new Date(state.running.start).getTime()
-        ) {
+        if (endsBefore(input.end, state.running.start)) {
           throw new InvalidTimeRangeError("End must be after start");
         }
         state.entries.push({
@@ -67,7 +103,7 @@ export const timesheetTracking = timesheetModel.module("tracking", {
           description: state.running.description,
           projectId: state.running.projectId ?? null,
           start: state.running.start,
-          end: action.input.end,
+          end: input.end,
           billable: state.running.billable,
           tags: state.running.tags,
         });
@@ -79,7 +115,7 @@ export const timesheetTracking = timesheetModel.module("tracking", {
       errors: [
         NoRunningTimerError.describe("There is no running timer to discard."),
       ],
-      reduce(state, _input) {
+      reduce(state) {
         if (!state.running) {
           throw new NoRunningTimerError("No timer is running");
         }
@@ -89,60 +125,47 @@ export const timesheetTracking = timesheetModel.module("tracking", {
     addEntry: scopes.global({
       input: AddEntryInput,
       errors: [DuplicateEntryIdError, InvalidTimeRangeError],
-      reduce(state, _input, { action }) {
-        if (state.entries.some((e) => e.id === action.input.id)) {
+      reduce(state, input) {
+        if (state.entries.some((e) => e.id === input.id)) {
           throw new DuplicateEntryIdError("Entry id already exists");
         }
-        if (
-          new Date(action.input.end).getTime() <
-          new Date(action.input.start).getTime()
-        ) {
+        if (endsBefore(input.end, input.start)) {
           throw new InvalidTimeRangeError("End must be after start");
         }
         state.entries.push({
-          id: action.input.id,
-          description: action.input.description,
-          projectId: action.input.projectId ?? null,
-          start: action.input.start,
-          end: action.input.end,
-          billable: action.input.billable,
-          tags: action.input.tags,
+          id: input.id,
+          description: input.description,
+          projectId: input.projectId ?? null,
+          start: input.start,
+          end: input.end,
+          billable: input.billable,
+          tags: input.tags,
         });
       },
     }),
     updateEntry: scopes.global({
       input: UpdateEntryInput,
       errors: [EntryNotFoundError, InvalidTimeRangeError],
-      reduce(state, _input, { action }) {
-        const entry = state.entries.find((e) => e.id === action.input.id);
+      reduce(state, input) {
+        const entry = state.entries.find((e) => e.id === input.id);
         if (!entry) {
           throw new EntryNotFoundError("Entry not found");
         }
-        const nextStart = action.input.start ?? entry.start;
-        const nextEnd = action.input.end ?? entry.end;
-        if (new Date(nextEnd).getTime() < new Date(nextStart).getTime()) {
+        const nextStart = input.start ?? entry.start;
+        const nextEnd = input.end ?? entry.end;
+        if (endsBefore(nextEnd, nextStart)) {
           throw new InvalidTimeRangeError("End must be after start");
         }
-        if (action.input.description)
-          entry.description = action.input.description;
-        // A project given as null is taken off the entry; one left out stays.
-        if (action.input.projectId !== undefined)
-          entry.projectId = action.input.projectId || null;
-        if (action.input.start) entry.start = action.input.start;
-        if (action.input.end) entry.end = action.input.end;
-        if (
-          action.input.billable !== undefined &&
-          action.input.billable !== null
-        )
-          entry.billable = action.input.billable;
-        if (action.input.tags) entry.tags = action.input.tags;
+        describe(entry, input);
+        if (input.start) entry.start = input.start;
+        if (input.end) entry.end = input.end;
       },
     }),
     deleteEntry: scopes.global({
       input: DeleteEntryInput,
       errors: [EntryNotFoundError],
-      reduce(state, _input, { action }) {
-        const index = state.entries.findIndex((e) => e.id === action.input.id);
+      reduce(state, input) {
+        const index = state.entries.findIndex((e) => e.id === input.id);
         if (index === -1) {
           throw new EntryNotFoundError("Entry not found");
         }

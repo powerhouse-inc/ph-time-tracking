@@ -32,15 +32,15 @@ export default {
     // 2. PREBUILT/HAND-MAINTAINED shell: point `shell.project` at a checkout.
     // shell: {
     //   project: "../ph-win-desktop",
-    //   window: { title: "ph-operations", width: 1440, height: 900 },
+    //   window: { title: "ph-time-tracking", width: 1440, height: 900 },
     //   tray: true,
     //   fileAssociations: [".phd"],
     // },
   },
 
   profile: {
-    appId: "inc.powerhouse.desktop.ph-operations",
-    name: "ph-operations Desktop",
+    appId: "inc.powerhouse.desktop.ph-time-tracking",
+    name: "ph-time-tracking Desktop",
   },
 
   config: {

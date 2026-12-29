@@ -2,4 +2,4 @@
  * WARNING: DO NOT EDIT
  * This file is auto-generated and updated by codegen
  */
-export * as OperationsApiSubgraph from "./operations-api/index.js";
+export * as TimeTrackingSubgraph from "./time-tracking/index.js";

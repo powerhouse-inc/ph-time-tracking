@@ -3,7 +3,7 @@ import config from "../../powerhouse.config.json" with { type: "json" };
 
 /** @satisfies {PHHost} */
 export default {
-  name: "ph-operations-switchboard",
+  name: "ph-time-tracking-switchboard",
 
   runner: {
     module: "@powerhousedao/ph-cli/runners/switchboard",
@@ -29,6 +29,6 @@ export default {
     // The drive this switchboard serves. The cli/desktop compounds read this
     // list and point Connect at it (as a remote client / remote drive), so
     // the drive is OWNED in exactly one place.
-    drives: [{ slug: "powerhouse", name: "ph-operations" }],
+    drives: [{ slug: "powerhouse", name: "ph-time-tracking" }],
   },
 };

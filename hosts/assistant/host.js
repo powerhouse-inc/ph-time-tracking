@@ -9,7 +9,7 @@ import config from "../../powerhouse.config.json" with { type: "json" };
 
 /** @satisfies {PHHost} */
 export default {
-  name: "ph-operations-assistant",
+  name: "ph-time-tracking-assistant",
 
   runner: {
     module: "@powerhousedao/clint/mastra-runner",
@@ -17,8 +17,8 @@ export default {
   },
 
   profile: {
-    appId: "inc.powerhouse.assistant.ph-operations",
-    name: "ph-operations Assistant",
+    appId: "inc.powerhouse.assistant.ph-time-tracking",
+    name: "ph-time-tracking Assistant",
   },
 
   // A reactor host — hosting "remote": the runner attaches a reactor CLIENT

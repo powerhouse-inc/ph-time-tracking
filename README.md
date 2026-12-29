@@ -1,25 +1,29 @@
-# Operations
+# Time Tracking
 
-Time tracking and the back office around it, as one app for Powerhouse Connect. A drive that opens with it is a team's shared space.
+Time tracking for a team, as an app for Powerhouse Connect. A drive that opens with it is a team's shared space.
 
-| Part  | What it does                                                                                                                                                    |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Time  | A live timer, a calendar to draw and drag entries in, reports per project and person, and what billable hours are worth against what was invoiced.              |
-| Work  | Scopes of work with budgeted against logged hours, a sales pipeline, a content board, and surveys that anyone can answer through a link.                        |
-| Money | Invoices, billing statements in money and POWT, both filled from logged hours, and the finance documents: accounts, transactions, expense and snapshot reports. |
-| Space | Members and their roles, clients, and projects with hourly rates.                                                                                               |
-
-Invoices are `powerhouse/invoice` of `@powerhousedao/invoice`, and scopes of work are `powerhouse/scopeofwork` of `@powerhousedao/knowledge-note`, so other packages on the same server read them too.
+| Page      | What it does                                                                                                                                        |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Timer     | Start and stop a timer from any page, with a project, tags and billable. Entries are listed by day; one click continues an earlier one.             |
+| Calendar  | The same time as a day, a week or a month. Click or drag to add, drag to move, pull an edge to change how long it was.                              |
+| Timesheet | A week as a grid: type hours per project and day.                                                                                                   |
+| Reports   | Time by project, client, person or description for any period, with filters, charts, what billable time is worth, and a CSV file for a spreadsheet. |
+| Manage    | Projects with a colour, client, hourly rate and estimate; clients; the team and its roles; the currency.                                            |
 
 ## Who may do what
 
-The drive's own permissions decide who reads and changes it. A role in the space (admin, manager, billing, member) only decides which pages a person sees.
+The drive's own permissions decide who can open the space and who can change it. Whoever may read the drive can read all of its time. A role in the space only decides what the app shows:
 
-## On the server
+| Role                    | Sees                                                      |
+| ----------------------- | --------------------------------------------------------- |
+| Admin, manager, billing | Everybody's time and what it is worth; sets up the space. |
+| Member                  | Their own time, and the projects.                         |
 
-- `GET /api/ph-operations/s/<survey>~<token>` shows an open survey and takes answers, without an account. A replaced link stops working at once.
-- The `tt_*` queries give a drive's hours to other tools, to whoever may read that drive.
-- `ALCHEMY_API_KEY`, optional: lets the finance editors read a wallet's transfers.
+Nobody can change another person's time in the app.
+
+## Time for other tools
+
+The Switchboard answers `tt_timeEntries`, `tt_summaryByDay`, `tt_summaryByProject`, `tt_summaryByClient`, `tt_teamReport`, `tt_workspaceMembers`, `tt_workspaceProjects` and `tt_workspaceClients` for a drive, to whoever may read that drive. Days are in UTC there; the app shows them in the person's own time zone.
 
 ## Working on it
 

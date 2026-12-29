@@ -1,7 +1,6 @@
 /**
  * Version 1 of the TimetrackingWorkspace document model: its metadata, its state
- * types and its operations' inputs. Migrated from the stored specification by
- * ph migrate; with the modules, this file is now the model's source of truth.
+ * types and its operations' inputs. One document holds a team's setup.
  */
 import { defineDocumentModel, ph } from "document-model";
 
@@ -45,8 +44,8 @@ export const Project = ph.object("Project", {
     color: ph.String({ required: true }),
     billable: ph.Boolean({ required: true }),
     hourlyRate: ph.Money(),
-    /** The project in a scope of work this one's hours are spent on. */
-    sowProjectId: ph.String(),
+    /** How many hours the project should take. */
+    estimatedHours: ph.Float(),
     status: ph.ref(EntityStatus, { required: true }),
   },
 });
@@ -56,6 +55,8 @@ export const TimetrackingWorkspaceState = ph.object(
   {
     fields: {
       name: ph.String({ required: true }),
+      /** What the hourly rates are in, as a code of three letters. */
+      currency: ph.String(),
       members: ph.list(ph.ref(Member, { required: true }), { required: true }),
       clients: ph.list(ph.ref(Client, { required: true }), { required: true }),
       projects: ph.list(ph.ref(Project, { required: true }), {
@@ -67,6 +68,10 @@ export const TimetrackingWorkspaceState = ph.object(
 
 export const SetWorkspaceNameInput = ph.input("SetWorkspaceNameInput", {
   fields: { name: ph.String({ required: true }) },
+});
+
+export const SetCurrencyInput = ph.input("SetCurrencyInput", {
+  fields: { currency: ph.String({ required: true }) },
 });
 
 export const AddMemberInput = ph.input("AddMemberInput", {
@@ -128,6 +133,7 @@ export const AddProjectInput = ph.input("AddProjectInput", {
     color: ph.String({ required: true }),
     billable: ph.Boolean({ required: true }),
     hourlyRate: ph.Money(),
+    estimatedHours: ph.Float(),
   },
 });
 
@@ -139,7 +145,7 @@ export const UpdateProjectInput = ph.input("UpdateProjectInput", {
     color: ph.String(),
     billable: ph.Boolean(),
     hourlyRate: ph.Money(),
-    sowProjectId: ph.String(),
+    estimatedHours: ph.Float(),
     status: ph.ref(EntityStatus),
   },
 });
@@ -162,6 +168,7 @@ export const timetrackingWorkspaceModel = defineDocumentModel({
       schema: TimetrackingWorkspaceState,
       initialValue: {
         name: "",
+        currency: null,
         members: [],
         clients: [],
         projects: [],

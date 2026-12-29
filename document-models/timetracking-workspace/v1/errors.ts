@@ -33,3 +33,8 @@ export const ProjectNotFoundError = ph.error("ProjectNotFoundError", {
   code: "PROJECT_NOT_FOUND",
   description: "No project with this id exists.",
 });
+
+export const UnknownCurrencyError = ph.error("UnknownCurrencyError", {
+  code: "UNKNOWN_CURRENCY",
+  description: "A currency is a code of three letters, such as USD.",
+});

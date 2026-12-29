@@ -1,0 +1,330 @@
+/*
+ * The app's colours and controls. Light is the default; dark follows Connect's
+ * `.dark` class. The `tt-*` utilities read these tokens, so a view never names
+ * a colour of its own.
+ */
+@theme {
+  --color-tt-page: #fcfafc;
+  --color-tt-surface: #ffffff;
+  --color-tt-hover: #f5eff6;
+  --color-tt-line: #ebe4ed;
+  --color-tt-edge: #cfc4d3;
+  --color-tt-muted: #6c5f73;
+  --color-tt-text: #2c1338;
+  --color-tt-accent: #9b2c8d;
+  --color-tt-pink: #e57cd8;
+  --color-tt-pinker: #dd62ce;
+  --color-tt-onpink: #2c1338;
+  --color-tt-bar: #e9ccea;
+  --color-tt-good: #157a3c;
+  --color-tt-bad: #c02639;
+  --color-tt-warn: #96600a;
+  --color-tt-stop: #d9304a;
+  /* The side menu is plum in both themes. */
+  --color-tt-side: #2c1338;
+  --color-tt-sideon: #47295a;
+  --color-tt-sidetext: #f3eaf7;
+  --color-tt-sidemuted: #bba9c6;
+  --shadow-tt-panel: 0 1px 2px rgb(44 19 56 / 6%);
+  --shadow-tt-float: 0 10px 34px rgb(44 19 56 / 20%);
+}
+
+.dark {
+  --color-tt-page: #1b1020;
+  --color-tt-surface: #251730;
+  --color-tt-hover: #33213f;
+  --color-tt-line: #3b2948;
+  --color-tt-edge: #5d4a6b;
+  --color-tt-muted: #b5a5c0;
+  --color-tt-text: #f5eef8;
+  --color-tt-accent: #f0a3e6;
+  --color-tt-bar: #6a4a72;
+  --color-tt-good: #55cd83;
+  --color-tt-bad: #ff8b98;
+  --color-tt-warn: #e8b04b;
+  --color-tt-side: #150b1a;
+  --color-tt-sideon: #38224a;
+  --shadow-tt-panel: 0 1px 2px rgb(0 0 0 / 30%);
+  --shadow-tt-float: 0 10px 34px rgb(0 0 0 / 50%);
+}
+
+@layer components {
+  .tt-app {
+    @apply h-full min-h-0 w-full overflow-hidden bg-tt-page text-sm text-tt-text;
+    color-scheme: light;
+  }
+  .dark .tt-app {
+    color-scheme: dark;
+  }
+  .tt-app :is(button, a, input, select, summary):focus-visible {
+    outline: 2px solid var(--color-tt-accent);
+    outline-offset: 1px;
+  }
+  .tt-app :is(button, a, select, label) {
+    touch-action: manipulation;
+  }
+  .tt-app button:not(:disabled) {
+    cursor: pointer;
+  }
+  .tt-app button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .tt-card {
+    @apply rounded-xl border border-tt-line bg-tt-surface shadow-tt-panel;
+  }
+
+  /* ---- fields ---- */
+  .tt-input {
+    @apply min-h-9 rounded-lg border border-tt-edge bg-tt-surface px-3 py-1.5 text-sm text-tt-text;
+  }
+  .tt-app input::placeholder {
+    color: var(--color-tt-muted);
+    opacity: 1;
+  }
+  .tt-input[aria-invalid="true"] {
+    border-color: var(--color-tt-bad);
+  }
+  .tt-field {
+    @apply flex min-w-0 flex-col gap-1.5 text-xs font-medium text-tt-muted;
+  }
+  /* A value in a list that is changed in place: its frame shows when it can be used. */
+  .tt-inline {
+    @apply min-h-8 w-full min-w-0 truncate rounded-md border border-transparent bg-transparent px-2 py-1 text-sm text-tt-text;
+  }
+  .tt-inline:hover,
+  .tt-inline:focus {
+    border-color: var(--color-tt-edge);
+    background: var(--color-tt-surface);
+  }
+
+  /* ---- buttons ---- */
+  .tt-btn,
+  .tt-btn-primary,
+  .tt-btn-ghost,
+  .tt-btn-danger {
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap;
+    transition: background-color 120ms;
+  }
+  .tt-btn-ghost {
+    @apply border border-tt-edge bg-tt-surface text-tt-text;
+  }
+  .tt-btn-primary {
+    background: var(--color-tt-pink);
+    color: var(--color-tt-onpink);
+  }
+  .tt-btn-primary:hover:not(:disabled) {
+    background: var(--color-tt-pinker);
+  }
+  .tt-btn-danger {
+    background: #b91c34;
+    color: #fff;
+  }
+  .tt-btn-danger:hover:not(:disabled) {
+    background: #991b2f;
+  }
+  .tt-icon-btn {
+    @apply grid size-9 flex-none place-items-center rounded-lg text-tt-muted;
+  }
+  /* What an entry has been given, such as its project: it opens a list. */
+  .tt-pick {
+    @apply inline-flex min-h-8 min-w-0 items-center gap-1.5 rounded-lg border border-transparent px-2 text-sm text-tt-muted;
+  }
+  :is(.tt-btn, .tt-btn-ghost, .tt-icon-btn, .tt-pick):hover:not(:disabled),
+  .tt-pick[aria-expanded="true"] {
+    background: var(--color-tt-hover);
+  }
+  :is(.tt-icon-btn, .tt-pick):hover:not(:disabled) {
+    color: var(--color-tt-text);
+  }
+  .tt-round {
+    @apply grid size-10 flex-none place-items-center rounded-full;
+    background: var(--color-tt-pink);
+    color: var(--color-tt-onpink);
+    transition: transform 120ms;
+  }
+  .tt-round[data-running] {
+    background: var(--color-tt-stop);
+    color: #fff;
+  }
+  .tt-round:hover:not(:disabled) {
+    transform: scale(1.06);
+  }
+  .tt-link {
+    color: var(--color-tt-accent);
+    font-weight: 500;
+  }
+  .tt-link:hover {
+    text-decoration: underline;
+  }
+  .tt-segments {
+    @apply inline-flex rounded-lg border border-tt-edge bg-tt-surface p-0.5;
+  }
+  .tt-segments > * {
+    @apply inline-flex min-h-7 items-center rounded-md px-3 text-xs font-medium text-tt-muted;
+  }
+  .tt-segments > :is([aria-pressed="true"], [aria-current="page"]) {
+    background: var(--color-tt-hover);
+    color: var(--color-tt-accent);
+    font-weight: 600;
+  }
+
+  /* ---- the frame ---- */
+  .tt-nav {
+    @apply mb-px flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm text-tt-sidemuted;
+  }
+  .tt-nav:hover,
+  .tt-nav[aria-current="page"] {
+    background: var(--color-tt-sideon);
+    color: var(--color-tt-sidetext);
+  }
+  .tt-nav[aria-current="page"] {
+    font-weight: 600;
+  }
+  .tt-nav[aria-current="page"] svg,
+  .tt-tab[aria-current="page"] {
+    color: var(--color-tt-pink);
+  }
+  .tt-tab {
+    @apply flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-tt-sidemuted;
+  }
+  .tt-banner {
+    @apply border-b border-tt-line px-4 py-2 text-xs text-tt-text;
+    background: color-mix(
+      in srgb,
+      var(--color-tt-warn) 16%,
+      var(--color-tt-surface)
+    );
+  }
+  .tt-timerbar {
+    @apply relative z-30 flex flex-none flex-wrap items-center gap-x-2 gap-y-1 border-b border-tt-line bg-tt-surface px-3 py-2 shadow-tt-panel;
+  }
+  .tt-timer-text {
+    @apply min-h-10 w-full rounded-lg border border-transparent bg-transparent px-3 text-base text-tt-text;
+  }
+  .tt-timer-text:hover {
+    border-color: var(--color-tt-line);
+  }
+  .tt-suggestions {
+    @apply absolute inset-x-0 top-full z-40 mt-1 max-w-xl rounded-xl border border-tt-line bg-tt-surface p-1 shadow-tt-float;
+  }
+
+  /* ---- panels over the page ---- */
+  .tt-popover {
+    @apply rounded-xl border border-tt-line bg-tt-surface p-1 text-sm text-tt-text shadow-tt-float;
+  }
+  @supports (position-area: bottom) {
+    .tt-popover {
+      inset: auto;
+      margin: 4px 0;
+      position-area: bottom span-right;
+      position-try-fallbacks:
+        flip-inline,
+        flip-block,
+        flip-block flip-inline;
+    }
+  }
+  .tt-option {
+    @apply flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left;
+    cursor: pointer;
+  }
+  .tt-option[data-active="true"],
+  button.tt-option:hover {
+    background: var(--color-tt-hover);
+  }
+  .tt-modal,
+  .tt-drawer {
+    @apply p-0 text-sm;
+  }
+  .tt-modal {
+    @apply m-auto w-[calc(100vw-2rem)] max-w-md rounded-xl border border-tt-line bg-tt-surface text-tt-text shadow-tt-float;
+  }
+  .tt-drawer {
+    @apply m-0 h-dvh max-h-none w-64 max-w-[85vw] bg-tt-side;
+  }
+  :is(.tt-modal, .tt-drawer)::backdrop {
+    background: rgb(26 10 33 / 50%);
+  }
+  .tt-toast {
+    @apply pointer-events-auto flex max-w-sm items-center gap-3 rounded-xl px-4 py-2.5 text-sm shadow-tt-float;
+    background: #2c1338;
+    color: #fff;
+    border: 1px solid #5d4a6b;
+    animation: tt-rise 160ms ease-out;
+  }
+  .tt-toast[data-kind="error"] {
+    background: #8f1a30;
+    border-color: #c4576a;
+  }
+  @keyframes tt-rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  /* ---- entries ---- */
+  .tt-row {
+    @apply flex items-center gap-1.5 border-b border-tt-line px-2 py-1.5 md:px-3;
+  }
+  .tt-row:last-child {
+    border-bottom: 0;
+  }
+  .tt-row:hover {
+    background: var(--color-tt-page);
+  }
+  .tt-count {
+    @apply grid size-7 flex-none place-items-center rounded-md border border-tt-edge text-xs font-semibold text-tt-muted;
+  }
+  .tt-count[aria-expanded="true"] {
+    border-color: var(--color-tt-accent);
+    color: var(--color-tt-accent);
+  }
+  .tt-times {
+    @apply flex min-h-8 flex-none items-center gap-3 rounded-md px-2 text-sm tabular-nums;
+  }
+  .tt-times:hover {
+    background: var(--color-tt-hover);
+  }
+
+  /* ---- tables ---- */
+  .tt-table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+  .tt-table :is(th, td) {
+    @apply border-b border-tt-line px-4 py-2.5;
+  }
+  .tt-table th {
+    @apply text-xs font-medium whitespace-nowrap text-tt-muted;
+  }
+  .tt-table tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+  .tt-table :is(th, td)[data-number] {
+    @apply text-right whitespace-nowrap tabular-nums;
+  }
+
+  /* ---- the calendar ---- */
+  .tt-hours {
+    background-image: linear-gradient(
+      to bottom,
+      var(--color-tt-line) 1px,
+      transparent 1px
+    );
+    background-repeat: repeat-y;
+  }
+  .tt-entry {
+    @apply block size-full overflow-hidden rounded-md px-1.5 py-0.5 text-left text-xs text-tt-text select-none;
+    border-left: 3px solid;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tt-toast {
+      animation: none;
+    }
+    .tt-round {
+      transition: none;
+    }
+  }
+}

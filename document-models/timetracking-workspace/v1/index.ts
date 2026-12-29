@@ -1,9 +1,11 @@
 /**
- * Version 1 of the TimetrackingWorkspace document model, under the names its
- * generated code exported. ./version.ts declares the version; ../family.ts
- * materializes it as TimetrackingWorkspaceV1. Written by ph migrate.
+ * Version 1 of the TimetrackingWorkspace model. To add version 2, copy this
+ * directory to `v2`, set `version: 2` in its `definition.ts`, and list the
+ * new version in `../index.ts` and in `../upgrades/index.ts`.
  */
-export * from "./schema.js";
-export * from "./names.js";
-export * from "./custom.js";
-export * from "./hooks.js";
+import { timetrackingWorkspaceModel } from "./definition.js";
+import { timetrackingWorkspaceManagement } from "./modules/management.js";
+
+export const timetrackingWorkspaceV1 = timetrackingWorkspaceModel.version({
+  modules: [timetrackingWorkspaceManagement],
+});

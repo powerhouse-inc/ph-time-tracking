@@ -1,7 +1,6 @@
 /**
- * Version 1 of the Timesheet document model: its metadata, its state
- * types and its operations' inputs. Migrated from the stored specification by
- * ph migrate; with the modules, this file is now the model's source of truth.
+ * Version 1 of the Timesheet document model: its metadata, its state types and
+ * its operations' inputs. One document holds one person's hours.
  */
 import { defineDocumentModel, ph } from "document-model";
 
@@ -48,6 +47,16 @@ export const StartTimerInput = ph.input("StartTimerInput", {
     start: ph.DateTime({ required: true }),
     billable: ph.Boolean({ required: true }),
     tags: ph.list(ph.String({ required: true }), { required: true }),
+  },
+});
+
+export const UpdateTimerInput = ph.input("UpdateTimerInput", {
+  fields: {
+    description: ph.String(),
+    projectId: ph.OID(),
+    start: ph.DateTime(),
+    billable: ph.Boolean(),
+    tags: ph.list(ph.String({ required: true })),
   },
 });
 

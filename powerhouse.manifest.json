@@ -1,6 +1,6 @@
 {
-  "name": "ph-operations",
-  "description": "Time tracking and the back office around it: projects, clients, sales, scopes of work, content, surveys, invoices and statements.",
+  "name": "@powerhousedao/ph-time-tracking",
+  "description": "Time tracking for a team in Powerhouse Connect: a timer, a calendar, timesheets and reports.",
   "category": "Productivity",
   "publisher": {
     "name": "Powerhouse",
@@ -14,107 +14,24 @@
     {
       "id": "powerhouse/timetracking-workspace",
       "name": "TimetrackingWorkspace"
-    },
-    {
-      "id": "crm/lead-funnel",
-      "name": "Lead Funnel"
-    },
-    {
-      "id": "powerhouse/scopeofwork",
-      "name": "ScopeOfWork"
-    },
-    {
-      "id": "powerhouse/invoice",
-      "name": "Invoice"
-    },
-    {
-      "id": "powerhouse/billing-statement",
-      "name": "Billing Statement"
-    },
-    {
-      "id": "powerhouse/accounts",
-      "name": "Accounts"
-    },
-    {
-      "id": "powerhouse/account-transactions",
-      "name": "AccountTransactions"
-    },
-    {
-      "id": "powerhouse/expense-report",
-      "name": "ExpenseReport"
-    },
-    {
-      "id": "powerhouse/snapshot-report",
-      "name": "Snapshot Report"
-    },
-    {
-      "id": "powerhouse/operational-hub-profile",
-      "name": "OperationalHubProfile"
-    },
-    {
-      "id": "powerhouse-ops/survey",
-      "name": "Survey"
-    },
-    {
-      "id": "powerhouse-ops/content",
-      "name": "Content"
     }
   ],
   "apps": [
     {
-      "id": "operations",
-      "name": "Operations",
-      "documentTypes": ["powerhouse/document-drive"]
+      "id": "ph-time-tracking",
+      "name": "Time Tracking",
+      "documentTypes": [
+        "powerhouse/document-drive"
+      ]
     }
   ],
-  "editors": [
-    {
-      "id": "timesheet-editor",
-      "name": "timesheet-editor",
-      "documentTypes": ["powerhouse/timesheet"]
-    },
-    {
-      "id": "workspace-editor",
-      "name": "workspace-editor",
-      "documentTypes": ["powerhouse/timetracking-workspace"]
-    },
-    {
-      "id": "powerhouse-account-transactions-editor",
-      "name": "Account Transactions",
-      "documentTypes": ["powerhouse/account-transactions"]
-    },
-    {
-      "id": "powerhouse-accounts-editor",
-      "name": "Accounts",
-      "documentTypes": ["powerhouse/accounts"]
-    },
-    {
-      "id": "powerhouse-billing-statement-editor",
-      "name": "Billing Statement",
-      "documentTypes": ["powerhouse/billing-statement"]
-    },
-    {
-      "id": "powerhouse-expense-report-editor",
-      "name": "Expense Report",
-      "documentTypes": ["powerhouse/expense-report"]
-    },
-    {
-      "id": "lead-funnel-board",
-      "name": "Lead Funnel Board",
-      "documentTypes": ["crm/lead-funnel"]
-    },
-    {
-      "id": "powerhouse-snapshot-report-editor",
-      "name": "Snapshot Report",
-      "documentTypes": ["powerhouse/snapshot-report"]
-    }
-  ],
-  "processors": [],
+  "editors": [],
   "subgraphs": [
     {
-      "id": "operations-api",
-      "name": "operations-api"
+      "id": "time-tracking",
+      "name": "time-tracking",
+      "documentTypes": []
     }
   ],
-  "config": []
+  "processors": []
 }

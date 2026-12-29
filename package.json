@@ -1,11 +1,11 @@
 {
-  "name": "ph-operations",
-  "version": "1.1.1",
-  "description": "Operations: time tracking and the back office around it, for Powerhouse Connect.",
+  "name": "@powerhousedao/ph-time-tracking",
+  "version": "1.0.0",
+  "description": "Time tracking for a team in Powerhouse Connect: a timer, a calendar, timesheets and reports.",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/powerhouse-inc/ph-operations.git"
+    "url": "git+https://github.com/powerhouse-inc/ph-time-tracking.git"
   },
   "files": [
     "/dist"
@@ -89,11 +89,7 @@
     "mcp": "ph-cli mcp"
   },
   "dependencies": {
-    "@powerhousedao/invoice": "2.0.19",
-    "@powerhousedao/knowledge-note": "1.0.73",
-    "@react-pdf/renderer": "^4.5.1",
-    "lucide-react": "^0.560.0",
-    "tailwind-merge": "^3.6.0"
+    "lucide-react": "^0.560.0"
   },
   "devDependencies": {
     "@powerhousedao/clint": "6.3.18",
