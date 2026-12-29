@@ -384,7 +384,7 @@ function EntryBlock({
         type="button"
         className={`tt-entry ${movable ? "cursor-grab" : ""}`}
         style={{
-          borderColor: color,
+          borderColor: `color-mix(in srgb, ${color} 60%, var(--color-tt-surface))`,
           background: `color-mix(in srgb, ${color} 20%, var(--color-tt-surface))`,
         }}
         title={`${name}\n${project?.name ?? "No project"} · ${time}`}

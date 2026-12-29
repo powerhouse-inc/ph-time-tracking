@@ -68,14 +68,19 @@ export function MonthGrid({
                   key={entry.id}
                   type="button"
                   title={entry.description}
-                  className="hidden truncate rounded border-l-2 px-1 py-0.5 text-left text-[11px] text-tt-text hover:bg-tt-hover! md:block!"
-                  style={{ borderColor: colorOf(entry) }}
+                  className="hidden items-center gap-1 rounded px-1 py-0.5 text-left text-[11px] text-tt-text hover:bg-tt-hover! md:flex!"
                   onClick={() => onOpen(entry)}
                 >
-                  <span className="tabular-nums">
-                    {formatTimeOfDay(entry.start)}
-                  </span>{" "}
-                  {entry.description || "No description"}
+                  <span
+                    className="size-1.5 flex-none rounded-full"
+                    style={{ background: colorOf(entry) }}
+                  />
+                  <span className="truncate">
+                    <span className="tabular-nums">
+                      {formatTimeOfDay(entry.start)}
+                    </span>{" "}
+                    {entry.description || "No description"}
+                  </span>
                 </button>
               ))}
               {own.length > SHOWN && (

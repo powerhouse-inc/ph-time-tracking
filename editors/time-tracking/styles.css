@@ -340,8 +340,7 @@
     background-repeat: repeat-y;
   }
   .tt-entry {
-    @apply block size-full overflow-hidden rounded-md px-1.5 py-0.5 text-left text-xs text-tt-text select-none;
-    border-left: 3px solid;
+    @apply block size-full overflow-hidden rounded-md border px-1.5 py-px text-left text-xs text-tt-text select-none;
   }
 
   @media (prefers-reduced-motion: reduce) {
