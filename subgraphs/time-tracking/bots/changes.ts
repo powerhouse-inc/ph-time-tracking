@@ -4,11 +4,11 @@
  */
 import { sameAddress } from "../../../editors/time-tracking/lib/address.js";
 import { rowsOf, type Row } from "../../../editors/time-tracking/lib/report.js";
-import { rightsIn } from "../../../editors/time-tracking/lib/roles.js";
 import {
   formatDuration,
   parseDuration,
 } from "../../../editors/time-tracking/lib/time.js";
+import { mayChange } from "../changes.js";
 import {
   Refusal,
   type BotChange,
@@ -319,14 +319,10 @@ async function run(todo: unknown, ctx: ChangeContext) {
   return { text: done, documents: [{ id: timesheetId, title }] };
 }
 
-/** People change their own time, and admins everybody's. */
 async function may(who: string, todo: unknown, ctx: BotContext) {
-  const { variables } = todo as Todo;
+  const { ownerAddress } = (todo as Todo).variables;
   const { workspace } = await lookAt(ctx);
-  return (
-    sameAddress(who, variables.ownerAddress) ||
-    rightsIn(workspace, who).controls
-  );
+  return mayChange(who, ownerAddress, { driveId: ctx.driveId, workspace });
 }
 
 const change = (one: Omit<BotChange, "run" | "may">): BotChange => ({

@@ -79,7 +79,10 @@ const look = async (name: string, args: object, ctx: BotContext) => {
   const tool = offer.tools.find((one) => one.name === name)!;
   const { text, documents } = await tool.run({ ...args }, ctx);
   expect(text).not.toMatch(/0x[0-9a-f]{40}/i);
-  return { told: JSON.parse(text), documents: documents.map((one) => one.id) };
+  const told = JSON.parse(text);
+  // As an answer: an error would count as a breakdown.
+  if (told.refused) throw new Error(told.refused);
+  return { told, documents: documents.map((one) => one.id) };
 };
 const changeNamed = (name: string) =>
   offer.changes.find((one) => one.name === name)!;
@@ -197,10 +200,7 @@ describe("looking", () => {
   it("refuses what isn't open to the bot or isn't there, in words for people", async () => {
     await expect(
       look("time_overview", {}, chat(OLIVE, [], { types: [] })),
-    ).rejects.toMatchObject({
-      name: "Error",
-      message: expect.stringContaining("isn’t open to this bot") as string,
-    });
+    ).rejects.toThrow("isn’t open to this bot");
     await expect(
       look("time_report", { project: "Moon" }, chat(OLIVE)),
     ).rejects.toThrow("There are: Website, Inside.");
@@ -282,6 +282,11 @@ describe("changing", () => {
       chat(OLIVE),
     );
     expect(await may(BEN)).toBe(false);
+    expect(await may(CORA)).toBe(true);
+    // Whom the Switchboard only lets look can't change it through a bot either.
+    bench.onlookers.add(CORA);
+    expect(await may(CORA)).toBe(false);
+    bench.onlookers.delete(CORA);
   });
 
   it("starts and stops a timer, and makes a sheet where there is none", async () => {

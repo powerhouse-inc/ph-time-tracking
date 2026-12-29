@@ -5,3 +5,4 @@
 @import "@powerhousedao/connect/tailwind.css";
 
 @import "./editors/time-tracking/styles.css";
+@import "./editors/time-tracking/connect-bar.css";

@@ -14,6 +14,7 @@ import {
 } from "../../document-models/timesheet/index.js";
 import { sameAddress } from "../../editors/time-tracking/lib/address.js";
 import { rightsIn } from "../../editors/time-tracking/lib/roles.js";
+import { mayWrite } from "../../processors/webhooks/access.js";
 import { noteDoer, type Doer } from "../../processors/webhooks/doer.js";
 import {
   refusal,
@@ -22,6 +23,18 @@ import {
   type SheetHere,
   type Space,
 } from "./space.js";
+
+/**
+ * People change their own time, and admins everybody's; both only while the
+ * Switchboard lets them write in the space.
+ */
+export const mayChange = async (
+  who: string,
+  owner: string,
+  { driveId, workspace }: Pick<Space, "driveId" | "workspace">,
+): Promise<boolean> =>
+  (sameAddress(who, owner) || rightsIn(workspace, who).controls) &&
+  (await mayWrite(driveId, who.toLowerCase()));
 
 /** Whose time it is, and who wants it changed. */
 export interface Whose {
@@ -126,12 +139,8 @@ export async function changeTime(
       throw refusal("Only an admin may change the time of somebody else.");
     // A bot has the rights of whoever asked it, also when its owner has more.
     const { askedBy } = whose;
-    if (
-      askedBy &&
-      !sameAddress(askedBy, owner) &&
-      !rightsIn(workspace, askedBy).controls
-    )
-      throw refusal("Whoever asked may not change the time of somebody else.");
+    if (askedBy && !(await mayChange(askedBy, owner, space)))
+      throw refusal("Whoever asked may not change this time.");
     const held = space.sheets.find((one) =>
       sameAddress(one.state.ownerAddress, owner),
     );

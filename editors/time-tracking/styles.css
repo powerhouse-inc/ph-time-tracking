@@ -235,16 +235,18 @@
     background: var(--color-tt-hover);
   }
   .tt-modal,
-  .tt-drawer {
-    @apply p-0 text-sm;
-  }
   .tt-modal {
     @apply m-auto w-[calc(100vw-2rem)] max-w-md rounded-xl border border-tt-line bg-tt-surface text-tt-text shadow-tt-float;
   }
-  .tt-drawer {
-    @apply m-0 h-dvh max-h-none w-64 max-w-[85vw] bg-tt-side;
+  .tt-menu {
+    @apply absolute inset-0 z-40 md:hidden;
+    background: rgb(12 8 14 / 55%);
   }
-  :is(.tt-modal, .tt-drawer)::backdrop {
+  .tt-menu > * {
+    @apply h-full w-64 max-w-[85%] bg-tt-side;
+    animation: tt-slide 160ms ease-out;
+  }
+  .tt-modal::backdrop {
     background: rgb(12 8 14 / 55%);
   }
   .tt-toasts:popover-open {
@@ -265,6 +267,11 @@
   .tt-toast[data-kind="error"] {
     background: #8f1a30;
     border-color: #c4576a;
+  }
+  @keyframes tt-slide {
+    from {
+      transform: translateX(-100%);
+    }
   }
   @keyframes tt-rise {
     from {

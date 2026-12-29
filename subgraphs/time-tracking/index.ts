@@ -55,10 +55,13 @@ export class TimeTrackingSubgraph extends Subgraph {
 
   override async onSetup(): Promise<void> {
     const { authorizationService } = this;
-    decideAccessBy((driveId, address) =>
-      // Webhooks keep the drive's own id, never its short name.
-      authorizationService.canRead(driveId as CanonicalDocumentId, address),
-    );
+    // Both are only asked with a drive's own id, never its short name.
+    decideAccessBy({
+      mayOpen: (driveId, address) =>
+        authorizationService.canRead(driveId as CanonicalDocumentId, address),
+      mayWrite: (driveId, address) =>
+        authorizationService.canWrite(driveId as CanonicalDocumentId, address),
+    });
     offerToBots();
   }
 

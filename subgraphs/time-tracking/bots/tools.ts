@@ -348,4 +348,19 @@ const entries: BotTool = {
   },
 };
 
-export const TOOLS: BotTool[] = [overview, report, entries];
+/**
+ * Power Chat repeats the reason of a change that can't be made, but takes an
+ * error of a tool for a breakdown, and after a few asks it no more. So a tool
+ * answers with the reason.
+ */
+const explaining = (tool: BotTool): BotTool => ({
+  ...tool,
+  run: (args, ctx) =>
+    tool.run(args, ctx).catch((error: unknown) => {
+      if (!(error instanceof Refusal)) throw error;
+      const { message: refused } = error;
+      return { text: JSON.stringify({ refused }), documents: [] };
+    }),
+});
+
+export const TOOLS: BotTool[] = [overview, report, entries].map(explaining);

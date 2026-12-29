@@ -174,4 +174,17 @@ describe("changing time", () => {
       change("tt_addEntry", { ...asked, ownerAddress: CORA }, OLIVE),
     ).rejects.toThrow("Whoever asked may not");
   });
+
+  it("changes nothing for somebody who may only look", async () => {
+    bench.onlookers.add(BEN);
+    await expect(change("tt_addEntry", nine, BEN)).rejects.toThrow(/Forbidden/);
+    await expect(
+      change(
+        "tt_addEntry",
+        { ...nine, askedBy: BEN, ownerAddress: BEN },
+        OLIVE,
+      ),
+    ).rejects.toThrow("Whoever asked may not");
+    bench.onlookers.delete(BEN);
+  });
 });

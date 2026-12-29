@@ -1,7 +1,8 @@
 import { Menu } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useDriveProblem, useDriveWritable } from "../data/drive-data.js";
 import { ChangeRefused } from "../lib/api.js";
+import { usePageMark } from "../lib/page-mark.js";
 import {
   useMaybeWorkspace,
   useRights,
@@ -11,6 +12,7 @@ import { toast } from "../lib/toast.js";
 import { Link, usePathname } from "../nav.js";
 import { mayOpen, pageAt, TABS } from "../pages/index.js";
 import { FirstRun } from "./first-run.js";
+import { PhoneMenu } from "./phone-menu.js";
 import { Sidebar } from "./sidebar.js";
 import { TimerBar } from "./timer-bar.js";
 import { EmptyState } from "./ui.js";
@@ -33,15 +35,20 @@ export function AppShell() {
   useRefusals();
   useTimeZoneNoted();
   const path = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
-  if (!useMaybeWorkspace()) return <FirstRun />;
+  // Belongs to the page it was opened on: going back closes it, too.
+  const [menuOn, setMenuOn] = useState<string>();
+  const menuOpen = menuOn === path;
+  const isSetUp = !!useMaybeWorkspace();
+  usePageMark("data-time-tracking-full", isSetUp && !menuOpen);
+  usePageMark("data-time-tracking-menu", isSetUp && menuOpen);
+  if (!isSetUp) return <FirstRun />;
 
   return (
-    <div className="flex h-full">
+    <div className="relative flex h-full">
       <aside className="hidden w-52 flex-none bg-tt-side md:block!">
         <Sidebar />
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col" inert={menuOpen}>
         <TimerBar />
         <Banner />
         <main key={path} className="min-h-0 flex-1 overflow-y-auto">
@@ -49,7 +56,7 @@ export function AppShell() {
         </main>
         <nav
           aria-label="Main pages"
-          className="flex flex-none bg-tt-side md:hidden!"
+          className="tt-tabs flex flex-none bg-tt-side md:hidden!"
         >
           {TABS.map((page) => (
             <Link
@@ -65,18 +72,14 @@ export function AppShell() {
           <button
             type="button"
             className="tt-tab"
-            onClick={() => setMenuOpen(true)}
+            onClick={() => setMenuOn(path)}
           >
             <Menu size={20} aria-hidden />
             More
           </button>
         </nav>
       </div>
-      {menuOpen && (
-        <Drawer onClose={() => setMenuOpen(false)}>
-          <Sidebar onPick={() => setMenuOpen(false)} />
-        </Drawer>
-      )}
+      {menuOpen && <PhoneMenu onClose={() => setMenuOn(undefined)} />}
     </div>
   );
 }
@@ -120,34 +123,5 @@ function OpenPage({ path }: { path: string }) {
         </EmptyState>
       )}
     </div>
-  );
-}
-
-/** The menu over the page, on a phone. */
-function Drawer({
-  onClose,
-  children,
-}: {
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
-    return () => dialog?.close();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      aria-label="Menu"
-      className="tt-drawer"
-      onCancel={onClose}
-      onPointerDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      {children}
-    </dialog>
   );
 }

@@ -58,10 +58,13 @@ export async function createBench() {
     .buildModule();
   const { reactor, documentIndexer, documentView, processorManager } =
     reactorModule!;
-  /** Who may open and write in the drive. */
+  /** Who may open the drive, and which of them may only look. */
   const guests = new Set([OLIVE, BEN, CORA]);
+  const onlookers = new Set<string>();
   const isGuest = (_: unknown, address?: string) =>
     Promise.resolve(!!address && guests.has(address));
+  const mayWrite = async (_: unknown, address?: string) =>
+    (await isGuest(_, address)) && !onlookers.has(address!);
   const subgraph = new TimeTrackingSubgraph({
     graphqlManager: {},
     readClient: client.read,
@@ -76,9 +79,10 @@ export async function createBench() {
       isSupremeAdmin: () => false,
       canCreate: () => true,
       canRead: isGuest,
-      canWrite: isGuest,
+      canWrite: mayWrite,
       canManage: isGuest,
-      canMutate: isGuest,
+      canMutate: (id: unknown, _: string, address?: string) =>
+        mayWrite(id, address),
     },
   } as unknown as SubgraphArgs);
   await subgraph.onSetup();
@@ -230,6 +234,7 @@ export async function createBench() {
     run,
     write,
     guests,
+    onlookers,
     space,
     sheetFor,
     seen: (driveId: string, caller?: string) =>
