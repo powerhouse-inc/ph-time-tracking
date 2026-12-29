@@ -139,7 +139,7 @@ function factsOf(news: News): { name: string; value: Piece[] }[] {
         ]
       : []),
     ...(client ? [{ name: "Client", value: [word(client)] }] : []),
-    { name: "When", value: [whenOf(news.entry, news.timeZone)] },
+    { name: "Time", value: [whenOf(news.entry, news.timeZone)] },
     ...(tags.length > 0 ? [{ name: "Tags", value: [tagsOf(news.entry)] }] : []),
     ...(billable ? [{ name: "Billable", value: ["Yes"] }] : []),
     ...through,
