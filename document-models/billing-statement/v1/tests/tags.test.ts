@@ -1,13 +1,13 @@
+import type {
+  AddLineItemInput,
+  BillingStatementLineItem,
+} from "document-models/billing-statement/v1";
 import {
   addLineItem,
   editLineItemTag,
   isBillingStatementDocument,
   reducer,
   utils,
-} from "document-models/billing-statement/v1";
-import type {
-  AddLineItemInput,
-  BillingStatementLineItem,
 } from "document-models/billing-statement/v1";
 import { describe, expect, it } from "vitest";
 

@@ -35,7 +35,7 @@ type InvoiceState {
   rejections: [Rejection!]!
   payments: [Payment!]!
   payAfter: DateTime
-  invoiceTags: [InvoiceTag!]!   # e.g. {'xero-payment-account', '090', 'PowerhouseUSD'}
+  invoiceTags: [InvoiceTag!]! # e.g. {'xero-payment-account', '090', 'PowerhouseUSD'}
   exported: ExportedData!
   closureReason: ClosureReason
 }
@@ -53,8 +53,8 @@ type Rejection {
 }
 
 type ExportedData {
-  timestamp: DateTime   # ISO 8601 timestamp of the export
-  exportedLineItems: [[String!]!]!   # CSV Format
+  timestamp: DateTime # ISO 8601 timestamp of the export
+  exportedLineItems: [[String!]!]! # CSV Format
 }
 
 type Payment {
@@ -149,9 +149,9 @@ type InvoiceLineItem {
 }
 
 type InvoiceTag {
-  dimension: String!  # "xero-expense-account", "xero-payment-account", "accounting-period", ...
-  value: String!      # "627", ..., "090", ..., "2025/05", "2025/Q1", ...
-  label: String       # "Marketing", ..., "Business Bank", ..., "May 2025"
+  dimension: String! # "xero-expense-account", "xero-payment-account", "accounting-period", ...
+  value: String! # "627", ..., "090", ..., "2025/05", "2025/Q1", ...
+  label: String # "Marketing", ..., "Business Bank", ..., "May 2025"
 }
 
 type LegalEntityId {
@@ -189,12 +189,12 @@ enum InvoiceAccountTypeInput {
 # general
 
 input EditInvoiceInput {
-    invoiceNo: String
-    dateIssued: String
-    dateDelivered: String
-    dateDue: String
-    currency: String
-    notes: String
+  invoiceNo: String
+  dateIssued: String
+  dateDelivered: String
+  dateDue: String
+  currency: String
+  notes: String
 }
 
 input EditStatusInput {
@@ -212,7 +212,7 @@ input EditPaymentDataInput {
 
 input SetExportedDataInput {
   timestamp: DateTime!
-  exportedLineItems: [[String!]!]! 
+  exportedLineItems: [[String!]!]!
 }
 
 input AddPaymentInput {
@@ -227,135 +227,133 @@ input AddPaymentInput {
 # parties
 
 input EditIssuerInput {
-    id: String
-    name: String
-    streetAddress: String
-    extendedAddress: String
-    city: String
-    postalCode: String
-    country: String
-    stateProvince: String
-    tel: String
-    email: String
+  id: String
+  name: String
+  streetAddress: String
+  extendedAddress: String
+  city: String
+  postalCode: String
+  country: String
+  stateProvince: String
+  tel: String
+  email: String
 }
 
 input EditIssuerBankInput {
   name: String
-    streetAddress: String
-    extendedAddress: String
-    city: String
-    postalCode: String
-    country: String
-    stateProvince: String
-    ABA: String
-    BIC: String
-    SWIFT: String
-    accountNum: String
-    accountType: InvoiceAccountTypeInput
-    beneficiary: String
-    memo: String
-    # intermediaryBank
-    nameIntermediary: String
-    streetAddressIntermediary: String
-    extendedAddressIntermediary: String
-    cityIntermediary: String
-    postalCodeIntermediary: String
-    countryIntermediary: String
-    stateProvinceIntermediary: String
-    ABAIntermediary: String
-    BICIntermediary: String
-    SWIFTIntermediary: String
-    accountNumIntermediary: String
-    accountTypeIntermediary: InvoiceAccountTypeInput
-    beneficiaryIntermediary: String
-    memoIntermediary: String
+  streetAddress: String
+  extendedAddress: String
+  city: String
+  postalCode: String
+  country: String
+  stateProvince: String
+  ABA: String
+  BIC: String
+  SWIFT: String
+  accountNum: String
+  accountType: InvoiceAccountTypeInput
+  beneficiary: String
+  memo: String
+  # intermediaryBank
+  nameIntermediary: String
+  streetAddressIntermediary: String
+  extendedAddressIntermediary: String
+  cityIntermediary: String
+  postalCodeIntermediary: String
+  countryIntermediary: String
+  stateProvinceIntermediary: String
+  ABAIntermediary: String
+  BICIntermediary: String
+  SWIFTIntermediary: String
+  accountNumIntermediary: String
+  accountTypeIntermediary: InvoiceAccountTypeInput
+  beneficiaryIntermediary: String
+  memoIntermediary: String
 }
 
 input EditIssuerWalletInput {
-    rpc: String
-    chainName: String
-    chainId: String
-    address: String
+  rpc: String
+  chainName: String
+  chainId: String
+  address: String
 }
 
-
-
 input EditPayerInput {
-    id: String
-    name: String
-    streetAddress: String
-    extendedAddress: String
-    city: String
-    postalCode: String
-    country: String
-    stateProvince: String
-    tel: String
-    email: String
+  id: String
+  name: String
+  streetAddress: String
+  extendedAddress: String
+  city: String
+  postalCode: String
+  country: String
+  stateProvince: String
+  tel: String
+  email: String
 }
 
 input EditPayerBankInput {
-    name: String
-    streetAddress: String
-    extendedAddress: String
-    city: String
-    postalCode: String
-    country: String
-    stateProvince: String
-    ABA: String
-    BIC: String
-    SWIFT: String
-    accountNum: String
-    accountType: InvoiceAccountTypeInput
-    beneficiary: String
-    memo: String
-    # intermediaryBank
-    nameIntermediary: String
-    streetAddressIntermediary: String
-    extendedAddressIntermediary: String
-    cityIntermediary: String
-    postalCodeIntermediary: String
-    countryIntermediary: String
-    stateProvinceIntermediary: String
-    ABAIntermediary: String
-    BICIntermediary: String
-    SWIFTIntermediary: String
-    accountNumIntermediary: String
-    accountTypeIntermediary: InvoiceAccountTypeInput
-    beneficiaryIntermediary: String
-    memoIntermediary: String
+  name: String
+  streetAddress: String
+  extendedAddress: String
+  city: String
+  postalCode: String
+  country: String
+  stateProvince: String
+  ABA: String
+  BIC: String
+  SWIFT: String
+  accountNum: String
+  accountType: InvoiceAccountTypeInput
+  beneficiary: String
+  memo: String
+  # intermediaryBank
+  nameIntermediary: String
+  streetAddressIntermediary: String
+  extendedAddressIntermediary: String
+  cityIntermediary: String
+  postalCodeIntermediary: String
+  countryIntermediary: String
+  stateProvinceIntermediary: String
+  ABAIntermediary: String
+  BICIntermediary: String
+  SWIFTIntermediary: String
+  accountNumIntermediary: String
+  accountTypeIntermediary: InvoiceAccountTypeInput
+  beneficiaryIntermediary: String
+  memoIntermediary: String
 }
 
 input EditPayerWalletInput {
-    rpc: String
-    chainName: String
-    chainId: String
-    address: String
+  rpc: String
+  chainName: String
+  chainId: String
+  address: String
 }
 
 # items
 
 input AddLineItemInput {
-    id: OID!
-    description: String!
-    taxPercent: Float!
-    quantity: Float!
-    currency: String! # Default can be USD
-    unitPriceTaxExcl: Float!
-    unitPriceTaxIncl: Float!
-    totalPriceTaxExcl: Float!
-    totalPriceTaxIncl: Float!
+  id: OID!
+  description: String!
+  taxPercent: Float!
+  quantity: Float!
+  currency: String! # Default can be USD
+  unitPriceTaxExcl: Float!
+  unitPriceTaxIncl: Float!
+  totalPriceTaxExcl: Float!
+  totalPriceTaxIncl: Float!
 }
 
 input EditLineItemInput {
-    id: OID!
-    description: String
-    taxPercent: Float
-    quantity: Float
-    currency: String
-    unitPriceTaxExcl: Float
-    unitPriceTaxIncl: Float
-    totalPriceTaxExcl: Float
-    totalPriceTaxIncl: Float
+  id: OID!
+  description: String
+  taxPercent: Float
+  quantity: Float
+  currency: String
+  unitPriceTaxExcl: Float
+  unitPriceTaxIncl: Float
+  totalPriceTaxExcl: Float
+  totalPriceTaxIncl: Float
 }
 
 input DeleteLineItemInput {
@@ -408,7 +406,7 @@ input ReinstateInput {
 }
 
 input SchedulePaymentInput {
-  id: OID!           # New Payment ID
+  id: OID! # New Payment ID
   processorRef: String!
 }
 
@@ -418,18 +416,18 @@ input ReapprovePaymentInput {
 }
 
 input RegisterPaymentTxInput {
-  id: OID!       # Payment ID
+  id: OID! # Payment ID
   timestamp: DateTime!
   txRef: String!
 }
 
 input ReportPaymentIssueInput {
-  id: OID!       # Payment ID
+  id: OID! # Payment ID
   issue: String!
 }
 
 input ConfirmPaymentInput {
-  id: OID!       # Payment ID
+  id: OID! # Payment ID
   amount: Float!
 }
 

@@ -1,8 +1,15 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
 import type { Reducer, StateReducer } from "document-model";
 import { createReducer, isDocumentAction } from "document-model";
 import type { TimesheetPHState } from "document-models/timesheet/v1";
+import type {
+  AddEntryAction,
+  DeleteEntryAction,
+  DiscardTimerAction,
+  SetOwnerAction,
+  StartTimerAction,
+  StopTimerAction,
+  UpdateEntryAction,
+} from "./tracking/actions.js";
 
 import { timesheetTrackingOperations } from "../src/reducers/tracking.js";
 
@@ -16,6 +23,17 @@ import {
   UpdateEntryInputSchema,
 } from "./schema/zod.js";
 
+const schemaMemo = new Map<() => unknown, unknown>();
+
+function memoizedSchema<T>(makeSchema: () => T): T {
+  let schema = schemaMemo.get(makeSchema) as T | undefined;
+  if (schema === undefined) {
+    schema = makeSchema();
+    schemaMemo.set(makeSchema, schema);
+  }
+  return schema;
+}
+
 const stateReducer: StateReducer<TimesheetPHState> = (
   state,
   action,
@@ -26,11 +44,11 @@ const stateReducer: StateReducer<TimesheetPHState> = (
   }
   switch (action.type) {
     case "SET_OWNER": {
-      SetOwnerInputSchema().parse(action.input);
+      memoizedSchema(SetOwnerInputSchema).parse(action.input);
 
       timesheetTrackingOperations.setOwnerOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as SetOwnerAction,
         dispatch,
       );
 
@@ -38,11 +56,11 @@ const stateReducer: StateReducer<TimesheetPHState> = (
     }
 
     case "START_TIMER": {
-      StartTimerInputSchema().parse(action.input);
+      memoizedSchema(StartTimerInputSchema).parse(action.input);
 
       timesheetTrackingOperations.startTimerOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as StartTimerAction,
         dispatch,
       );
 
@@ -50,11 +68,11 @@ const stateReducer: StateReducer<TimesheetPHState> = (
     }
 
     case "STOP_TIMER": {
-      StopTimerInputSchema().parse(action.input);
+      memoizedSchema(StopTimerInputSchema).parse(action.input);
 
       timesheetTrackingOperations.stopTimerOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as StopTimerAction,
         dispatch,
       );
 
@@ -62,11 +80,11 @@ const stateReducer: StateReducer<TimesheetPHState> = (
     }
 
     case "DISCARD_TIMER": {
-      DiscardTimerInputSchema().parse(action.input);
+      memoizedSchema(DiscardTimerInputSchema).parse(action.input);
 
       timesheetTrackingOperations.discardTimerOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as DiscardTimerAction,
         dispatch,
       );
 
@@ -74,11 +92,11 @@ const stateReducer: StateReducer<TimesheetPHState> = (
     }
 
     case "ADD_ENTRY": {
-      AddEntryInputSchema().parse(action.input);
+      memoizedSchema(AddEntryInputSchema).parse(action.input);
 
       timesheetTrackingOperations.addEntryOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as AddEntryAction,
         dispatch,
       );
 
@@ -86,11 +104,11 @@ const stateReducer: StateReducer<TimesheetPHState> = (
     }
 
     case "UPDATE_ENTRY": {
-      UpdateEntryInputSchema().parse(action.input);
+      memoizedSchema(UpdateEntryInputSchema).parse(action.input);
 
       timesheetTrackingOperations.updateEntryOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as UpdateEntryAction,
         dispatch,
       );
 
@@ -98,11 +116,11 @@ const stateReducer: StateReducer<TimesheetPHState> = (
     }
 
     case "DELETE_ENTRY": {
-      DeleteEntryInputSchema().parse(action.input);
+      memoizedSchema(DeleteEntryInputSchema).parse(action.input);
 
       timesheetTrackingOperations.deleteEntryOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as DeleteEntryAction,
         dispatch,
       );
 

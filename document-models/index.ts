@@ -1,3 +1,7 @@
+/**
+ * WARNING: DO NOT EDIT
+ * This file is auto-generated and updated by codegen
+ */
 export { AccountTransactions as AccountTransactionsV1 } from "./account-transactions/v1/module.js";
 export { Accounts as AccountsV1 } from "./accounts/v1/module.js";
 export { BillingStatement as BillingStatementV1 } from "./billing-statement/v1/module.js";
@@ -11,3 +15,4 @@ export { SnapshotReport as SnapshotReportV1 } from "./snapshot-report/v1/module.
 export { Survey as SurveyV1 } from "./survey/v1/module.js";
 export { Timesheet as TimesheetV1 } from "./timesheet/v1/module.js";
 export { TimetrackingWorkspace as TimetrackingWorkspaceV1 } from "./timetracking-workspace/v1/module.js";
+export { upgradeManifests } from "./upgrade-manifests.js";

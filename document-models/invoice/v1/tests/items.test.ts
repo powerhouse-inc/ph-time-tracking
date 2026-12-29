@@ -1,3 +1,4 @@
+import type { InvoiceDocument } from "document-models/invoice/v1";
 import {
   addLineItem,
   deleteLineItem,
@@ -8,7 +9,6 @@ import {
   setLineItemTag,
   utils,
 } from "document-models/invoice/v1";
-import type { InvoiceDocument } from "document-models/invoice/v1";
 import { describe, expect, it } from "vitest";
 
 /** A fully price-consistent line item (passes validatePrices). */

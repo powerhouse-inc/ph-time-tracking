@@ -1,4 +1,8 @@
-import { generateMock } from "document-model";
+import { generateMock } from "document-model/mock";
+import type {
+  AccountTypeInput,
+  AddTransactionInput,
+} from "document-models/snapshot-report/v1";
 import {
   addSnapshotAccount,
   addTransaction,
@@ -12,10 +16,6 @@ import {
   updateTransactionFlowType,
   UpdateTransactionFlowTypeInputSchema,
   utils,
-} from "document-models/snapshot-report/v1";
-import type {
-  AccountTypeInput,
-  AddTransactionInput,
 } from "document-models/snapshot-report/v1";
 import { describe, expect, it } from "vitest";
 

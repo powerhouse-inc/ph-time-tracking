@@ -1,3 +1,4 @@
+import type { AddTransactionInput } from "document-models/account-transactions/v1";
 import {
   addTransaction,
   deleteTransaction,
@@ -7,7 +8,6 @@ import {
   updateTransactionPeriod,
   utils,
 } from "document-models/account-transactions/v1";
-import type { AddTransactionInput } from "document-models/account-transactions/v1";
 import { describe, expect, it } from "vitest";
 
 const fullTx: AddTransactionInput = {

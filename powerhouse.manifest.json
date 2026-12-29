@@ -60,28 +60,78 @@
       "name": "Content"
     }
   ],
-  "apps": [],
+  "apps": [
+    {
+      "id": "builder-team-admin",
+      "name": "Builder Team Admin",
+      "documentTypes": ["powerhouse/document-drive"]
+    },
+    {
+      "id": "contributor-billing-editor",
+      "name": "Contributor Billing",
+      "documentTypes": ["powerhouse/document-drive"]
+    },
+    {
+      "id": "tt-drive",
+      "name": "Timetracking — Team",
+      "documentTypes": ["powerhouse/document-drive"]
+    }
+  ],
   "editors": [
     {
       "id": "timesheet-editor",
       "name": "timesheet-editor",
-      "documentTypes": [
-        "powerhouse/timesheet"
-      ]
+      "documentTypes": ["powerhouse/timesheet"]
     },
     {
       "id": "workspace-editor",
       "name": "workspace-editor",
-      "documentTypes": [
-        "powerhouse/timetracking-workspace"
-      ]
+      "documentTypes": ["powerhouse/timetracking-workspace"]
     },
     {
-      "id": "tt-drive",
-      "name": "Timetracking \u2014 Team",
-      "documentTypes": [
-        "powerhouse/document-drive"
-      ]
+      "id": "powerhouse-account-transactions-editor",
+      "name": "Account Transactions",
+      "documentTypes": ["powerhouse/account-transactions"]
+    },
+    {
+      "id": "powerhouse-accounts-editor",
+      "name": "Accounts",
+      "documentTypes": ["powerhouse/accounts"]
+    },
+    {
+      "id": "powerhouse-billing-statement-editor",
+      "name": "Billing Statement",
+      "documentTypes": ["powerhouse/billing-statement"]
+    },
+    {
+      "id": "powerhouse-expense-report-editor",
+      "name": "Expense Report",
+      "documentTypes": ["powerhouse/expense-report"]
+    },
+    {
+      "id": "powerhouse-invoice-editor",
+      "name": "invoice",
+      "documentTypes": ["powerhouse/invoice"]
+    },
+    {
+      "id": "lead-funnel-board",
+      "name": "Lead Funnel Board",
+      "documentTypes": ["crm/lead-funnel"]
+    },
+    {
+      "id": "operational-hub-profile-editor",
+      "name": "OperationalHubProfileEditor",
+      "documentTypes": ["powerhouse/operational-hub-profile"]
+    },
+    {
+      "id": "scope-of-work-editor",
+      "name": "Scope Of Work Editor",
+      "documentTypes": ["powerhouse/scopeofwork"]
+    },
+    {
+      "id": "powerhouse-snapshot-report-editor",
+      "name": "Snapshot Report",
+      "documentTypes": ["powerhouse/snapshot-report"]
     }
   ],
   "processors": [

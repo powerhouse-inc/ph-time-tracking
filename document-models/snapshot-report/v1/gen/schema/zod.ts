@@ -110,7 +110,7 @@ export function AddTransactionInputSchema(): z.ZodObject<
     counterParty: z
       .string()
       .regex(/^0x[a-fA-F0-9]{40}$/, {
-        message: "Invalid Ethereum address format",
+        error: "Invalid Ethereum address format",
       })
       .nullish(),
     counterPartyAccountId: z.string().nullish(),
@@ -283,7 +283,7 @@ export function SnapshotTransactionSchema(): z.ZodObject<
     counterParty: z
       .string()
       .regex(/^0x[a-fA-F0-9]{40}$/, {
-        message: "Invalid Ethereum address format",
+        error: "Invalid Ethereum address format",
       })
       .nullish(),
     counterPartyAccountId: z.string().nullish(),

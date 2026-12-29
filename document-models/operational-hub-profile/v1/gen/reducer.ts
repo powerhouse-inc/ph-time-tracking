@@ -1,8 +1,12 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
 import type { Reducer, StateReducer } from "document-model";
 import { createReducer, isDocumentAction } from "document-model";
 import type { OperationalHubProfilePHState } from "document-models/operational-hub-profile/v1";
+import type {
+  AddSubteamAction,
+  RemoveSubteamAction,
+  SetOperationalHubNameAction,
+  SetOperatorTeamAction,
+} from "./configuration/actions.js";
 
 import { operationalHubProfileConfigurationOperations } from "../src/reducers/configuration.js";
 
@@ -12,6 +16,17 @@ import {
   SetOperationalHubNameInputSchema,
   SetOperatorTeamInputSchema,
 } from "./schema/zod.js";
+
+const schemaMemo = new Map<() => unknown, unknown>();
+
+function memoizedSchema<T>(makeSchema: () => T): T {
+  let schema = schemaMemo.get(makeSchema) as T | undefined;
+  if (schema === undefined) {
+    schema = makeSchema();
+    schemaMemo.set(makeSchema, schema);
+  }
+  return schema;
+}
 
 const stateReducer: StateReducer<OperationalHubProfilePHState> = (
   state,
@@ -23,11 +38,11 @@ const stateReducer: StateReducer<OperationalHubProfilePHState> = (
   }
   switch (action.type) {
     case "SET_OPERATIONAL_HUB_NAME": {
-      SetOperationalHubNameInputSchema().parse(action.input);
+      memoizedSchema(SetOperationalHubNameInputSchema).parse(action.input);
 
       operationalHubProfileConfigurationOperations.setOperationalHubNameOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as SetOperationalHubNameAction,
         dispatch,
       );
 
@@ -35,11 +50,11 @@ const stateReducer: StateReducer<OperationalHubProfilePHState> = (
     }
 
     case "SET_OPERATOR_TEAM": {
-      SetOperatorTeamInputSchema().parse(action.input);
+      memoizedSchema(SetOperatorTeamInputSchema).parse(action.input);
 
       operationalHubProfileConfigurationOperations.setOperatorTeamOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as SetOperatorTeamAction,
         dispatch,
       );
 
@@ -47,11 +62,11 @@ const stateReducer: StateReducer<OperationalHubProfilePHState> = (
     }
 
     case "ADD_SUBTEAM": {
-      AddSubteamInputSchema().parse(action.input);
+      memoizedSchema(AddSubteamInputSchema).parse(action.input);
 
       operationalHubProfileConfigurationOperations.addSubteamOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as AddSubteamAction,
         dispatch,
       );
 
@@ -59,11 +74,11 @@ const stateReducer: StateReducer<OperationalHubProfilePHState> = (
     }
 
     case "REMOVE_SUBTEAM": {
-      RemoveSubteamInputSchema().parse(action.input);
+      memoizedSchema(RemoveSubteamInputSchema).parse(action.input);
 
       operationalHubProfileConfigurationOperations.removeSubteamOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as RemoveSubteamAction,
         dispatch,
       );
 

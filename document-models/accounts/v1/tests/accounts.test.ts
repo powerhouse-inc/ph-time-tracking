@@ -1,3 +1,9 @@
+import type {
+  AccountsGlobalState,
+  AddAccountAction,
+  AddAccountInput,
+  UpdateKycStatusAction,
+} from "document-models/accounts/v1";
 import {
   addAccount,
   deleteAccount,
@@ -6,12 +12,6 @@ import {
   updateAccount,
   updateKycStatus,
   utils,
-} from "document-models/accounts/v1";
-import type {
-  AccountsGlobalState,
-  AddAccountAction,
-  AddAccountInput,
-  UpdateKycStatusAction,
 } from "document-models/accounts/v1";
 import { describe, expect, it } from "vitest";
 // The operation functions are only reachable directly for the two purely

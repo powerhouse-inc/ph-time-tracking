@@ -1,8 +1,19 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
 import type { Reducer, StateReducer } from "document-model";
 import { createReducer, isDocumentAction } from "document-model";
 import type { LeadFunnelPHState } from "document-models/lead-funnel/v1";
+import type {
+  AddActivityAction,
+  DeleteActivityAction,
+} from "./activities/actions.js";
+import type { SetFunnelNameAction } from "./funnel/actions.js";
+import type {
+  AddLeadAction,
+  DeleteLeadAction,
+  MoveLeadAction,
+  ReorderLeadAction,
+  UpdateLeadAction,
+} from "./leads/actions.js";
+import type { AddTagAction, RemoveTagAction } from "./tags/actions.js";
 
 import { leadFunnelActivitiesOperations } from "../src/reducers/activities.js";
 import { leadFunnelFunnelOperations } from "../src/reducers/funnel.js";
@@ -22,6 +33,17 @@ import {
   UpdateLeadInputSchema,
 } from "./schema/zod.js";
 
+const schemaMemo = new Map<() => unknown, unknown>();
+
+function memoizedSchema<T>(makeSchema: () => T): T {
+  let schema = schemaMemo.get(makeSchema) as T | undefined;
+  if (schema === undefined) {
+    schema = makeSchema();
+    schemaMemo.set(makeSchema, schema);
+  }
+  return schema;
+}
+
 const stateReducer: StateReducer<LeadFunnelPHState> = (
   state,
   action,
@@ -32,11 +54,11 @@ const stateReducer: StateReducer<LeadFunnelPHState> = (
   }
   switch (action.type) {
     case "SET_FUNNEL_NAME": {
-      SetFunnelNameInputSchema().parse(action.input);
+      memoizedSchema(SetFunnelNameInputSchema).parse(action.input);
 
       leadFunnelFunnelOperations.setFunnelNameOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as SetFunnelNameAction,
         dispatch,
       );
 
@@ -44,11 +66,11 @@ const stateReducer: StateReducer<LeadFunnelPHState> = (
     }
 
     case "ADD_LEAD": {
-      AddLeadInputSchema().parse(action.input);
+      memoizedSchema(AddLeadInputSchema).parse(action.input);
 
       leadFunnelLeadsOperations.addLeadOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as AddLeadAction,
         dispatch,
       );
 
@@ -56,11 +78,11 @@ const stateReducer: StateReducer<LeadFunnelPHState> = (
     }
 
     case "UPDATE_LEAD": {
-      UpdateLeadInputSchema().parse(action.input);
+      memoizedSchema(UpdateLeadInputSchema).parse(action.input);
 
       leadFunnelLeadsOperations.updateLeadOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as UpdateLeadAction,
         dispatch,
       );
 
@@ -68,11 +90,11 @@ const stateReducer: StateReducer<LeadFunnelPHState> = (
     }
 
     case "MOVE_LEAD": {
-      MoveLeadInputSchema().parse(action.input);
+      memoizedSchema(MoveLeadInputSchema).parse(action.input);
 
       leadFunnelLeadsOperations.moveLeadOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as MoveLeadAction,
         dispatch,
       );
 
@@ -80,11 +102,11 @@ const stateReducer: StateReducer<LeadFunnelPHState> = (
     }
 
     case "REORDER_LEAD": {
-      ReorderLeadInputSchema().parse(action.input);
+      memoizedSchema(ReorderLeadInputSchema).parse(action.input);
 
       leadFunnelLeadsOperations.reorderLeadOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as ReorderLeadAction,
         dispatch,
       );
 
@@ -92,11 +114,11 @@ const stateReducer: StateReducer<LeadFunnelPHState> = (
     }
 
     case "DELETE_LEAD": {
-      DeleteLeadInputSchema().parse(action.input);
+      memoizedSchema(DeleteLeadInputSchema).parse(action.input);
 
       leadFunnelLeadsOperations.deleteLeadOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as DeleteLeadAction,
         dispatch,
       );
 
@@ -104,11 +126,11 @@ const stateReducer: StateReducer<LeadFunnelPHState> = (
     }
 
     case "ADD_ACTIVITY": {
-      AddActivityInputSchema().parse(action.input);
+      memoizedSchema(AddActivityInputSchema).parse(action.input);
 
       leadFunnelActivitiesOperations.addActivityOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as AddActivityAction,
         dispatch,
       );
 
@@ -116,11 +138,11 @@ const stateReducer: StateReducer<LeadFunnelPHState> = (
     }
 
     case "DELETE_ACTIVITY": {
-      DeleteActivityInputSchema().parse(action.input);
+      memoizedSchema(DeleteActivityInputSchema).parse(action.input);
 
       leadFunnelActivitiesOperations.deleteActivityOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as DeleteActivityAction,
         dispatch,
       );
 
@@ -128,11 +150,11 @@ const stateReducer: StateReducer<LeadFunnelPHState> = (
     }
 
     case "ADD_TAG": {
-      AddTagInputSchema().parse(action.input);
+      memoizedSchema(AddTagInputSchema).parse(action.input);
 
       leadFunnelTagsOperations.addTagOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as AddTagAction,
         dispatch,
       );
 
@@ -140,11 +162,11 @@ const stateReducer: StateReducer<LeadFunnelPHState> = (
     }
 
     case "REMOVE_TAG": {
-      RemoveTagInputSchema().parse(action.input);
+      memoizedSchema(RemoveTagInputSchema).parse(action.input);
 
       leadFunnelTagsOperations.removeTagOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as RemoveTagAction,
         dispatch,
       );
 

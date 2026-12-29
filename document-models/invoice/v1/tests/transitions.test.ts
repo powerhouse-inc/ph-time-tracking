@@ -1,3 +1,4 @@
+import type { InvoiceDocument, Status } from "document-models/invoice/v1";
 import {
   accept,
   cancel,
@@ -18,7 +19,6 @@ import {
   schedulePayment,
   utils,
 } from "document-models/invoice/v1";
-import type { InvoiceDocument, Status } from "document-models/invoice/v1";
 import { describe, expect, it } from "vitest";
 
 const WALLET = { address: "0xabc", chainId: "1", chainName: "Ethereum" };

@@ -51,13 +51,37 @@ type Activity {
   timestamp: DateTime!
 }
 
-enum LeadStage { NEW CONTACTED QUALIFIED PROPOSAL NEGOTIATION WON LOST }
+enum LeadStage {
+  NEW
+  CONTACTED
+  QUALIFIED
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+}
 
-enum LeadSource { WEBSITE REFERRAL COLD_OUTREACH EVENT SOCIAL OTHER }
+enum LeadSource {
+  WEBSITE
+  REFERRAL
+  COLD_OUTREACH
+  EVENT
+  SOCIAL
+  OTHER
+}
 
-enum LeadPriority { LOW MEDIUM HIGH }
+enum LeadPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
 
-enum ActivityType { CALL EMAIL MEETING NOTE }
+enum ActivityType {
+  CALL
+  EMAIL
+  MEETING
+  NOTE
+}
 
 # funnel
 

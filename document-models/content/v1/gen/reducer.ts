@@ -1,8 +1,26 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
 import type { Reducer, StateReducer } from "document-model";
 import { createReducer, isDocumentAction } from "document-model";
 import type { ContentPHState } from "document-models/content/v1";
+import type {
+  AddAssetLinkAction,
+  RemoveAssetLinkAction,
+  SetBriefAction,
+  SetCampaignAction,
+  SetChannelsAction,
+  SetDraftUrlAction,
+  SetFormatAction,
+  SetTargetDateAction,
+  SetTitleAction,
+  UpdateAssetLinkAction,
+} from "./definition/actions.js";
+import type {
+  AdvanceStageAction,
+  AssignOwnerAction,
+  KillAction,
+  ParkAction,
+  PublishAction,
+  ResumeAction,
+} from "./lifecycle/actions.js";
 
 import { contentDefinitionOperations } from "../src/reducers/definition.js";
 import { contentLifecycleOperations } from "../src/reducers/lifecycle.js";
@@ -26,6 +44,17 @@ import {
   UpdateAssetLinkInputSchema,
 } from "./schema/zod.js";
 
+const schemaMemo = new Map<() => unknown, unknown>();
+
+function memoizedSchema<T>(makeSchema: () => T): T {
+  let schema = schemaMemo.get(makeSchema) as T | undefined;
+  if (schema === undefined) {
+    schema = makeSchema();
+    schemaMemo.set(makeSchema, schema);
+  }
+  return schema;
+}
+
 const stateReducer: StateReducer<ContentPHState> = (
   state,
   action,
@@ -36,11 +65,11 @@ const stateReducer: StateReducer<ContentPHState> = (
   }
   switch (action.type) {
     case "SET_TITLE": {
-      SetTitleInputSchema().parse(action.input);
+      memoizedSchema(SetTitleInputSchema).parse(action.input);
 
       contentDefinitionOperations.setTitleOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as SetTitleAction,
         dispatch,
       );
 
@@ -48,11 +77,11 @@ const stateReducer: StateReducer<ContentPHState> = (
     }
 
     case "SET_BRIEF": {
-      SetBriefInputSchema().parse(action.input);
+      memoizedSchema(SetBriefInputSchema).parse(action.input);
 
       contentDefinitionOperations.setBriefOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as SetBriefAction,
         dispatch,
       );
 
@@ -60,11 +89,11 @@ const stateReducer: StateReducer<ContentPHState> = (
     }
 
     case "SET_FORMAT": {
-      SetFormatInputSchema().parse(action.input);
+      memoizedSchema(SetFormatInputSchema).parse(action.input);
 
       contentDefinitionOperations.setFormatOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as SetFormatAction,
         dispatch,
       );
 
@@ -72,11 +101,11 @@ const stateReducer: StateReducer<ContentPHState> = (
     }
 
     case "SET_CHANNELS": {
-      SetChannelsInputSchema().parse(action.input);
+      memoizedSchema(SetChannelsInputSchema).parse(action.input);
 
       contentDefinitionOperations.setChannelsOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as SetChannelsAction,
         dispatch,
       );
 
@@ -84,11 +113,11 @@ const stateReducer: StateReducer<ContentPHState> = (
     }
 
     case "SET_TARGET_DATE": {
-      SetTargetDateInputSchema().parse(action.input);
+      memoizedSchema(SetTargetDateInputSchema).parse(action.input);
 
       contentDefinitionOperations.setTargetDateOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as SetTargetDateAction,
         dispatch,
       );
 
@@ -96,11 +125,11 @@ const stateReducer: StateReducer<ContentPHState> = (
     }
 
     case "SET_DRAFT_URL": {
-      SetDraftUrlInputSchema().parse(action.input);
+      memoizedSchema(SetDraftUrlInputSchema).parse(action.input);
 
       contentDefinitionOperations.setDraftUrlOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as SetDraftUrlAction,
         dispatch,
       );
 
@@ -108,11 +137,11 @@ const stateReducer: StateReducer<ContentPHState> = (
     }
 
     case "SET_CAMPAIGN": {
-      SetCampaignInputSchema().parse(action.input);
+      memoizedSchema(SetCampaignInputSchema).parse(action.input);
 
       contentDefinitionOperations.setCampaignOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as SetCampaignAction,
         dispatch,
       );
 
@@ -120,11 +149,11 @@ const stateReducer: StateReducer<ContentPHState> = (
     }
 
     case "ADD_ASSET_LINK": {
-      AddAssetLinkInputSchema().parse(action.input);
+      memoizedSchema(AddAssetLinkInputSchema).parse(action.input);
 
       contentDefinitionOperations.addAssetLinkOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as AddAssetLinkAction,
         dispatch,
       );
 
@@ -132,11 +161,11 @@ const stateReducer: StateReducer<ContentPHState> = (
     }
 
     case "UPDATE_ASSET_LINK": {
-      UpdateAssetLinkInputSchema().parse(action.input);
+      memoizedSchema(UpdateAssetLinkInputSchema).parse(action.input);
 
       contentDefinitionOperations.updateAssetLinkOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as UpdateAssetLinkAction,
         dispatch,
       );
 
@@ -144,11 +173,11 @@ const stateReducer: StateReducer<ContentPHState> = (
     }
 
     case "REMOVE_ASSET_LINK": {
-      RemoveAssetLinkInputSchema().parse(action.input);
+      memoizedSchema(RemoveAssetLinkInputSchema).parse(action.input);
 
       contentDefinitionOperations.removeAssetLinkOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as RemoveAssetLinkAction,
         dispatch,
       );
 
@@ -156,11 +185,11 @@ const stateReducer: StateReducer<ContentPHState> = (
     }
 
     case "ASSIGN_OWNER": {
-      AssignOwnerInputSchema().parse(action.input);
+      memoizedSchema(AssignOwnerInputSchema).parse(action.input);
 
       contentLifecycleOperations.assignOwnerOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as AssignOwnerAction,
         dispatch,
       );
 
@@ -168,11 +197,11 @@ const stateReducer: StateReducer<ContentPHState> = (
     }
 
     case "ADVANCE_STAGE": {
-      AdvanceStageInputSchema().parse(action.input);
+      memoizedSchema(AdvanceStageInputSchema).parse(action.input);
 
       contentLifecycleOperations.advanceStageOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as AdvanceStageAction,
         dispatch,
       );
 
@@ -180,11 +209,11 @@ const stateReducer: StateReducer<ContentPHState> = (
     }
 
     case "PUBLISH": {
-      PublishInputSchema().parse(action.input);
+      memoizedSchema(PublishInputSchema).parse(action.input);
 
       contentLifecycleOperations.publishOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as PublishAction,
         dispatch,
       );
 
@@ -192,11 +221,11 @@ const stateReducer: StateReducer<ContentPHState> = (
     }
 
     case "PARK": {
-      ParkInputSchema().parse(action.input);
+      memoizedSchema(ParkInputSchema).parse(action.input);
 
       contentLifecycleOperations.parkOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as ParkAction,
         dispatch,
       );
 
@@ -204,11 +233,11 @@ const stateReducer: StateReducer<ContentPHState> = (
     }
 
     case "KILL": {
-      KillInputSchema().parse(action.input);
+      memoizedSchema(KillInputSchema).parse(action.input);
 
       contentLifecycleOperations.killOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as KillAction,
         dispatch,
       );
 
@@ -216,11 +245,11 @@ const stateReducer: StateReducer<ContentPHState> = (
     }
 
     case "RESUME": {
-      ResumeInputSchema().parse(action.input);
+      memoizedSchema(ResumeInputSchema).parse(action.input);
 
       contentLifecycleOperations.resumeOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as ResumeAction,
         dispatch,
       );
 

@@ -1,8 +1,19 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
 import type { Reducer, StateReducer } from "document-model";
 import { createReducer, isDocumentAction } from "document-model";
 import type { TimetrackingWorkspacePHState } from "document-models/timetracking-workspace/v1";
+import type {
+  AddClientAction,
+  AddMemberAction,
+  AddProjectAction,
+  ArchiveClientAction,
+  ArchiveMemberAction,
+  ArchiveProjectAction,
+  SetMemberRoleAction,
+  SetWorkspaceNameAction,
+  UpdateClientAction,
+  UpdateMemberAction,
+  UpdateProjectAction,
+} from "./management/actions.js";
 
 import { timetrackingWorkspaceManagementOperations } from "../src/reducers/management.js";
 
@@ -20,6 +31,17 @@ import {
   UpdateProjectInputSchema,
 } from "./schema/zod.js";
 
+const schemaMemo = new Map<() => unknown, unknown>();
+
+function memoizedSchema<T>(makeSchema: () => T): T {
+  let schema = schemaMemo.get(makeSchema) as T | undefined;
+  if (schema === undefined) {
+    schema = makeSchema();
+    schemaMemo.set(makeSchema, schema);
+  }
+  return schema;
+}
+
 const stateReducer: StateReducer<TimetrackingWorkspacePHState> = (
   state,
   action,
@@ -30,11 +52,11 @@ const stateReducer: StateReducer<TimetrackingWorkspacePHState> = (
   }
   switch (action.type) {
     case "SET_WORKSPACE_NAME": {
-      SetWorkspaceNameInputSchema().parse(action.input);
+      memoizedSchema(SetWorkspaceNameInputSchema).parse(action.input);
 
       timetrackingWorkspaceManagementOperations.setWorkspaceNameOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as SetWorkspaceNameAction,
         dispatch,
       );
 
@@ -42,11 +64,11 @@ const stateReducer: StateReducer<TimetrackingWorkspacePHState> = (
     }
 
     case "ADD_MEMBER": {
-      AddMemberInputSchema().parse(action.input);
+      memoizedSchema(AddMemberInputSchema).parse(action.input);
 
       timetrackingWorkspaceManagementOperations.addMemberOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as AddMemberAction,
         dispatch,
       );
 
@@ -54,11 +76,11 @@ const stateReducer: StateReducer<TimetrackingWorkspacePHState> = (
     }
 
     case "UPDATE_MEMBER": {
-      UpdateMemberInputSchema().parse(action.input);
+      memoizedSchema(UpdateMemberInputSchema).parse(action.input);
 
       timetrackingWorkspaceManagementOperations.updateMemberOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as UpdateMemberAction,
         dispatch,
       );
 
@@ -66,11 +88,11 @@ const stateReducer: StateReducer<TimetrackingWorkspacePHState> = (
     }
 
     case "SET_MEMBER_ROLE": {
-      SetMemberRoleInputSchema().parse(action.input);
+      memoizedSchema(SetMemberRoleInputSchema).parse(action.input);
 
       timetrackingWorkspaceManagementOperations.setMemberRoleOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as SetMemberRoleAction,
         dispatch,
       );
 
@@ -78,11 +100,11 @@ const stateReducer: StateReducer<TimetrackingWorkspacePHState> = (
     }
 
     case "ARCHIVE_MEMBER": {
-      ArchiveMemberInputSchema().parse(action.input);
+      memoizedSchema(ArchiveMemberInputSchema).parse(action.input);
 
       timetrackingWorkspaceManagementOperations.archiveMemberOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as ArchiveMemberAction,
         dispatch,
       );
 
@@ -90,11 +112,11 @@ const stateReducer: StateReducer<TimetrackingWorkspacePHState> = (
     }
 
     case "ADD_CLIENT": {
-      AddClientInputSchema().parse(action.input);
+      memoizedSchema(AddClientInputSchema).parse(action.input);
 
       timetrackingWorkspaceManagementOperations.addClientOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as AddClientAction,
         dispatch,
       );
 
@@ -102,11 +124,11 @@ const stateReducer: StateReducer<TimetrackingWorkspacePHState> = (
     }
 
     case "UPDATE_CLIENT": {
-      UpdateClientInputSchema().parse(action.input);
+      memoizedSchema(UpdateClientInputSchema).parse(action.input);
 
       timetrackingWorkspaceManagementOperations.updateClientOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as UpdateClientAction,
         dispatch,
       );
 
@@ -114,11 +136,11 @@ const stateReducer: StateReducer<TimetrackingWorkspacePHState> = (
     }
 
     case "ARCHIVE_CLIENT": {
-      ArchiveClientInputSchema().parse(action.input);
+      memoizedSchema(ArchiveClientInputSchema).parse(action.input);
 
       timetrackingWorkspaceManagementOperations.archiveClientOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as ArchiveClientAction,
         dispatch,
       );
 
@@ -126,11 +148,11 @@ const stateReducer: StateReducer<TimetrackingWorkspacePHState> = (
     }
 
     case "ADD_PROJECT": {
-      AddProjectInputSchema().parse(action.input);
+      memoizedSchema(AddProjectInputSchema).parse(action.input);
 
       timetrackingWorkspaceManagementOperations.addProjectOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as AddProjectAction,
         dispatch,
       );
 
@@ -138,11 +160,11 @@ const stateReducer: StateReducer<TimetrackingWorkspacePHState> = (
     }
 
     case "UPDATE_PROJECT": {
-      UpdateProjectInputSchema().parse(action.input);
+      memoizedSchema(UpdateProjectInputSchema).parse(action.input);
 
       timetrackingWorkspaceManagementOperations.updateProjectOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as UpdateProjectAction,
         dispatch,
       );
 
@@ -150,11 +172,11 @@ const stateReducer: StateReducer<TimetrackingWorkspacePHState> = (
     }
 
     case "ARCHIVE_PROJECT": {
-      ArchiveProjectInputSchema().parse(action.input);
+      memoizedSchema(ArchiveProjectInputSchema).parse(action.input);
 
       timetrackingWorkspaceManagementOperations.archiveProjectOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as ArchiveProjectAction,
         dispatch,
       );
 

@@ -1,8 +1,31 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
 import type { Reducer, StateReducer } from "document-model";
 import { createReducer, isDocumentAction } from "document-model";
 import type { SurveyPHState } from "document-models/survey/v1";
+import type {
+  AddQuestionAction,
+  AddSectionAction,
+  DeleteQuestionAction,
+  DeleteSectionAction,
+  MoveQuestionAction,
+  ReorderQuestionsAction,
+  ReorderSectionsAction,
+  SetDescriptionAction,
+  SetRecipientAction,
+  SetSurveyKindAction,
+  SetTitleAction,
+  UpdateQuestionAction,
+  UpdateSectionAction,
+} from "./definition/actions.js";
+import type {
+  CloseSurveyAction,
+  PublishSurveyAction,
+  RegenerateShareTokenAction,
+  ReopenSurveyAction,
+} from "./publishing/actions.js";
+import type {
+  AddResponseAction,
+  DeleteResponseAction,
+} from "./responses/actions.js";
 
 import { surveyDefinitionOperations } from "../src/reducers/definition.js";
 import { surveyPublishingOperations } from "../src/reducers/publishing.js";
@@ -30,17 +53,28 @@ import {
   UpdateSectionInputSchema,
 } from "./schema/zod.js";
 
+const schemaMemo = new Map<() => unknown, unknown>();
+
+function memoizedSchema<T>(makeSchema: () => T): T {
+  let schema = schemaMemo.get(makeSchema) as T | undefined;
+  if (schema === undefined) {
+    schema = makeSchema();
+    schemaMemo.set(makeSchema, schema);
+  }
+  return schema;
+}
+
 const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
   if (isDocumentAction(action)) {
     return state;
   }
   switch (action.type) {
     case "SET_TITLE": {
-      SetTitleInputSchema().parse(action.input);
+      memoizedSchema(SetTitleInputSchema).parse(action.input);
 
       surveyDefinitionOperations.setTitleOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as SetTitleAction,
         dispatch,
       );
 
@@ -48,11 +82,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "SET_DESCRIPTION": {
-      SetDescriptionInputSchema().parse(action.input);
+      memoizedSchema(SetDescriptionInputSchema).parse(action.input);
 
       surveyDefinitionOperations.setDescriptionOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as SetDescriptionAction,
         dispatch,
       );
 
@@ -60,11 +94,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "SET_SURVEY_KIND": {
-      SetSurveyKindInputSchema().parse(action.input);
+      memoizedSchema(SetSurveyKindInputSchema).parse(action.input);
 
       surveyDefinitionOperations.setSurveyKindOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as SetSurveyKindAction,
         dispatch,
       );
 
@@ -72,11 +106,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "SET_RECIPIENT": {
-      SetRecipientInputSchema().parse(action.input);
+      memoizedSchema(SetRecipientInputSchema).parse(action.input);
 
       surveyDefinitionOperations.setRecipientOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as SetRecipientAction,
         dispatch,
       );
 
@@ -84,11 +118,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "ADD_SECTION": {
-      AddSectionInputSchema().parse(action.input);
+      memoizedSchema(AddSectionInputSchema).parse(action.input);
 
       surveyDefinitionOperations.addSectionOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as AddSectionAction,
         dispatch,
       );
 
@@ -96,11 +130,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "UPDATE_SECTION": {
-      UpdateSectionInputSchema().parse(action.input);
+      memoizedSchema(UpdateSectionInputSchema).parse(action.input);
 
       surveyDefinitionOperations.updateSectionOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as UpdateSectionAction,
         dispatch,
       );
 
@@ -108,11 +142,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "DELETE_SECTION": {
-      DeleteSectionInputSchema().parse(action.input);
+      memoizedSchema(DeleteSectionInputSchema).parse(action.input);
 
       surveyDefinitionOperations.deleteSectionOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as DeleteSectionAction,
         dispatch,
       );
 
@@ -120,11 +154,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "REORDER_SECTIONS": {
-      ReorderSectionsInputSchema().parse(action.input);
+      memoizedSchema(ReorderSectionsInputSchema).parse(action.input);
 
       surveyDefinitionOperations.reorderSectionsOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as ReorderSectionsAction,
         dispatch,
       );
 
@@ -132,11 +166,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "ADD_QUESTION": {
-      AddQuestionInputSchema().parse(action.input);
+      memoizedSchema(AddQuestionInputSchema).parse(action.input);
 
       surveyDefinitionOperations.addQuestionOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as AddQuestionAction,
         dispatch,
       );
 
@@ -144,11 +178,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "UPDATE_QUESTION": {
-      UpdateQuestionInputSchema().parse(action.input);
+      memoizedSchema(UpdateQuestionInputSchema).parse(action.input);
 
       surveyDefinitionOperations.updateQuestionOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as UpdateQuestionAction,
         dispatch,
       );
 
@@ -156,11 +190,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "DELETE_QUESTION": {
-      DeleteQuestionInputSchema().parse(action.input);
+      memoizedSchema(DeleteQuestionInputSchema).parse(action.input);
 
       surveyDefinitionOperations.deleteQuestionOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as DeleteQuestionAction,
         dispatch,
       );
 
@@ -168,11 +202,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "MOVE_QUESTION": {
-      MoveQuestionInputSchema().parse(action.input);
+      memoizedSchema(MoveQuestionInputSchema).parse(action.input);
 
       surveyDefinitionOperations.moveQuestionOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as MoveQuestionAction,
         dispatch,
       );
 
@@ -180,11 +214,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "REORDER_QUESTIONS": {
-      ReorderQuestionsInputSchema().parse(action.input);
+      memoizedSchema(ReorderQuestionsInputSchema).parse(action.input);
 
       surveyDefinitionOperations.reorderQuestionsOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as ReorderQuestionsAction,
         dispatch,
       );
 
@@ -192,11 +226,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "PUBLISH_SURVEY": {
-      PublishSurveyInputSchema().parse(action.input);
+      memoizedSchema(PublishSurveyInputSchema).parse(action.input);
 
       surveyPublishingOperations.publishSurveyOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as PublishSurveyAction,
         dispatch,
       );
 
@@ -204,11 +238,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "CLOSE_SURVEY": {
-      CloseSurveyInputSchema().parse(action.input);
+      memoizedSchema(CloseSurveyInputSchema).parse(action.input);
 
       surveyPublishingOperations.closeSurveyOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as CloseSurveyAction,
         dispatch,
       );
 
@@ -216,11 +250,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "REOPEN_SURVEY": {
-      ReopenSurveyInputSchema().parse(action.input);
+      memoizedSchema(ReopenSurveyInputSchema).parse(action.input);
 
       surveyPublishingOperations.reopenSurveyOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as ReopenSurveyAction,
         dispatch,
       );
 
@@ -228,11 +262,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "REGENERATE_SHARE_TOKEN": {
-      RegenerateShareTokenInputSchema().parse(action.input);
+      memoizedSchema(RegenerateShareTokenInputSchema).parse(action.input);
 
       surveyPublishingOperations.regenerateShareTokenOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as RegenerateShareTokenAction,
         dispatch,
       );
 
@@ -240,11 +274,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "ADD_RESPONSE": {
-      AddResponseInputSchema().parse(action.input);
+      memoizedSchema(AddResponseInputSchema).parse(action.input);
 
       surveyResponsesOperations.addResponseOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as AddResponseAction,
         dispatch,
       );
 
@@ -252,11 +286,11 @@ const stateReducer: StateReducer<SurveyPHState> = (state, action, dispatch) => {
     }
 
     case "DELETE_RESPONSE": {
-      DeleteResponseInputSchema().parse(action.input);
+      memoizedSchema(DeleteResponseInputSchema).parse(action.input);
 
       surveyResponsesOperations.deleteResponseOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as DeleteResponseAction,
         dispatch,
       );
 

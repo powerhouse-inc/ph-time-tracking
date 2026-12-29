@@ -1,11 +1,11 @@
-export type ErrorCode = "AgentNotFoundError";
+export type ErrorCode = "AGENT_NOT_FOUND";
 
 export interface ReducerError {
   errorCode: ErrorCode;
 }
 
 export class AgentNotFoundError extends Error implements ReducerError {
-  errorCode = "AgentNotFoundError" as ErrorCode;
+  errorCode = "AGENT_NOT_FOUND" as ErrorCode;
   constructor(message = "AgentNotFoundError") {
     super(message);
   }

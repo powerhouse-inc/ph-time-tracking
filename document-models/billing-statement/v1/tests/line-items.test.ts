@@ -1,3 +1,4 @@
+import type { AddLineItemInput } from "document-models/billing-statement/v1";
 import {
   addLineItem,
   deleteLineItem,
@@ -6,7 +7,6 @@ import {
   reducer,
   utils,
 } from "document-models/billing-statement/v1";
-import type { AddLineItemInput } from "document-models/billing-statement/v1";
 import { describe, expect, it } from "vitest";
 
 function makeItem(overrides: Partial<AddLineItemInput> = {}): AddLineItemInput {

@@ -1,8 +1,19 @@
+/**
+ * WARNING: DO NOT EDIT
+ * This file is auto-generated and updated by codegen
+ */
 import type { EditorModule } from "document-model";
+import type {
+  OperationalHubProfileAction,
+  OperationalHubProfileDocument,
+} from "document-models/operational-hub-profile";
 import { lazy } from "react";
 
-/** Document editor module for the "["powerhouse/operational-hub-profile"]" document type */
-export const OperationalHubProfileEditor: EditorModule = {
+/** Document editor module for the "powerhouse/operational-hub-profile" document type */
+export const OperationalHubProfileEditor: EditorModule<
+  OperationalHubProfileDocument,
+  OperationalHubProfileAction
+> = {
   Component: lazy(() => import("./editor.js")),
   documentTypes: ["powerhouse/operational-hub-profile"],
   config: {

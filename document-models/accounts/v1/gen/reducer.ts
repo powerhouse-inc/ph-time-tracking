@@ -1,8 +1,12 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
 import type { Reducer, StateReducer } from "document-model";
 import { createReducer, isDocumentAction } from "document-model";
 import type { AccountsPHState } from "document-models/accounts/v1";
+import type {
+  AddAccountAction,
+  DeleteAccountAction,
+  UpdateAccountAction,
+  UpdateKycStatusAction,
+} from "./accounts/actions.js";
 
 import { accountsAccountsOperations } from "../src/reducers/accounts.js";
 
@@ -12,6 +16,17 @@ import {
   UpdateAccountInputSchema,
   UpdateKycStatusInputSchema,
 } from "./schema/zod.js";
+
+const schemaMemo = new Map<() => unknown, unknown>();
+
+function memoizedSchema<T>(makeSchema: () => T): T {
+  let schema = schemaMemo.get(makeSchema) as T | undefined;
+  if (schema === undefined) {
+    schema = makeSchema();
+    schemaMemo.set(makeSchema, schema);
+  }
+  return schema;
+}
 
 const stateReducer: StateReducer<AccountsPHState> = (
   state,
@@ -23,11 +38,11 @@ const stateReducer: StateReducer<AccountsPHState> = (
   }
   switch (action.type) {
     case "ADD_ACCOUNT": {
-      AddAccountInputSchema().parse(action.input);
+      memoizedSchema(AddAccountInputSchema).parse(action.input);
 
       accountsAccountsOperations.addAccountOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as AddAccountAction,
         dispatch,
       );
 
@@ -35,11 +50,11 @@ const stateReducer: StateReducer<AccountsPHState> = (
     }
 
     case "UPDATE_ACCOUNT": {
-      UpdateAccountInputSchema().parse(action.input);
+      memoizedSchema(UpdateAccountInputSchema).parse(action.input);
 
       accountsAccountsOperations.updateAccountOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as UpdateAccountAction,
         dispatch,
       );
 
@@ -47,11 +62,11 @@ const stateReducer: StateReducer<AccountsPHState> = (
     }
 
     case "DELETE_ACCOUNT": {
-      DeleteAccountInputSchema().parse(action.input);
+      memoizedSchema(DeleteAccountInputSchema).parse(action.input);
 
       accountsAccountsOperations.deleteAccountOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as DeleteAccountAction,
         dispatch,
       );
 
@@ -59,11 +74,11 @@ const stateReducer: StateReducer<AccountsPHState> = (
     }
 
     case "UPDATE_KYC_STATUS": {
-      UpdateKycStatusInputSchema().parse(action.input);
+      memoizedSchema(UpdateKycStatusInputSchema).parse(action.input);
 
       accountsAccountsOperations.updateKycStatusOperation(
-        (state as any)[action.scope],
-        action as any,
+        state.global,
+        action as UpdateKycStatusAction,
         dispatch,
       );
 

@@ -1,3 +1,4 @@
+import type { TimesheetTrackingOperations } from "document-models/timesheet/v1";
 import {
   DuplicateEntryIdError,
   EntryNotFoundError,
@@ -5,7 +6,6 @@ import {
   NoRunningTimerError,
   TimerAlreadyRunningError,
 } from "../../gen/tracking/error.js";
-import type { TimesheetTrackingOperations } from "document-models/timesheet/v1";
 
 export const timesheetTrackingOperations: TimesheetTrackingOperations = {
   setOwnerOperation(state, action) {

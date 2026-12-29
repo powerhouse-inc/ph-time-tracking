@@ -2,10 +2,10 @@
   "name": "ph-operations",
   "version": "1.1.0",
   "license": "AGPL-3.0-only",
-  "type": "module",
   "files": [
     "/dist"
   ],
+  "type": "module",
   "sideEffects": false,
   "exports": {
     ".": {
@@ -35,7 +35,6 @@
     },
     "./subgraphs": {
       "types": "./dist/types/subgraphs/index.d.ts",
-      "browser": "./dist/browser/subgraphs/index.js",
       "node": "./dist/node/subgraphs/index.mjs"
     },
     "./processors": {
@@ -44,78 +43,123 @@
       "node": "./dist/node/processors/index.mjs"
     },
     "./manifest": "./dist/powerhouse.manifest.json",
-    "./style.css": "./dist/style.css"
+    "./style.css": "./dist/style.css",
+    "./reactor": {
+      "types": "./dist/types/reactor/index.d.ts",
+      "browser": "./dist/browser/reactor/index.js"
+    },
+    "./scalars": {
+      "types": "./dist/types/scalars/index.d.ts",
+      "browser": "./dist/browser/scalars/index.js",
+      "node": "./dist/node/scalars/index.mjs"
+    },
+    "./connect-routes": {
+      "browser": "./dist/browser/connect-routes.js"
+    },
+    "./pieces": {
+      "types": "./dist/types/pieces/index.d.ts",
+      "node": "./dist/node/pieces/index.mjs"
+    },
+    "./pieces/*": {
+      "types": "./dist/types/pieces/*/index.d.ts",
+      "node": "./dist/node/pieces/*/index.mjs"
+    }
   },
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint --config eslint.config.js --cache --cache-strategy content",
-    "lint:fix": "npm run lint -- --fix",
-    "tsc": "tsc",
+    "lint": "ph-cli generate connect-routes && oxlint --type-aware --type-check",
+    "lint:fix": "ph-cli generate connect-routes && oxlint --type-aware --type-check --fix",
+    "tsc": "ph-cli generate connect-routes && tsc && tsc -p hosts",
     "tsc:watch": "tsc --watch",
     "check-circular-imports": "npx dpdm -T ./index.ts",
     "generate": "ph-cli generate",
-    "connect": "ph-cli connect",
+    "connect": "ph-cli run connect",
     "build": "ph-cli build",
-    "reactor": "ph-cli reactor",
-    "service": "ph-cli service",
-    "vetra": "ph-cli vetra",
-    "service-startup": "bash ./node_modules/@powerhousedao/ph-cli/dist/scripts/service-startup.sh",
-    "service-unstartup": "bash ./node_modules/@powerhousedao/ph-cli/dist/scripts/service-unstartup.sh"
-  },
-  "peerDependencies": {
-    "@powerhousedao/reactor-browser": "6.3.18",
-    "document-model": "6.3.18",
-    "graphql": "^16",
-    "graphql-tag": "^2",
-    "react": "^19",
-    "react-dom": "^19",
-    "zod": "^4"
+    "reactor": "ph-cli run switchboard",
+    "vetra": "ph-cli run vetra",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "mcp": "ph-cli mcp"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.15",
     "@electric-sql/pglite-tools": "0.2.20",
-    "@eslint/js": "^9.38.0",
     "@powerhousedao/builder-profile": "^1.0.8",
+    "@powerhousedao/clint": "6.3.18",
     "@powerhousedao/connect": "6.3.18",
+    "@powerhousedao/connect-core": "6.3.18",
     "@powerhousedao/design-system": "6.3.18",
+    "@powerhousedao/desktop": "6.3.18",
     "@powerhousedao/document-engineering": "1.40.5",
+    "@powerhousedao/host-core": "6.3.18",
     "@powerhousedao/ph-cli": "6.3.18",
     "@powerhousedao/reactor": "6.3.18",
     "@powerhousedao/reactor-api": "6.3.18",
     "@powerhousedao/reactor-browser": "6.3.18",
     "@powerhousedao/shared": "6.3.18",
+    "@powerhousedao/switchboard": "6.3.18",
+    "@powerhousedao/vetra-studio": "6.3.18",
     "@react-pdf/renderer": "^4.5.1",
     "@tailwindcss/cli": "^4.1.18",
     "@tailwindcss/vite": "^4.1.18",
+    "@tanstack/react-router": "1.170.41",
     "@types/node": "^24.9.2",
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
-    "@vitest/coverage-v8": "4.1.1",
+    "@vitest/coverage-v8": "5.0.3",
+    "date-fns": "4.3.0",
     "document-drive": "5.3.6",
     "document-model": "6.3.18",
-    "eslint": "^9.38.0",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-prettier": "^5.5.4",
-    "eslint-plugin-react": "^7.37.5",
-    "eslint-plugin-react-hooks": "^7.0.1",
-    "globals": "^16.4.0",
     "graphql": "16.12.0",
     "graphql-tag": "2.12.6",
+    "kysely": "0.28.16",
     "lucide-react": "^0.560.0",
+    "oxfmt": "0.68.0",
+    "oxlint": "1.83.0",
+    "oxlint-tsgolint": "7.0.2001",
     "react": "19.2.6",
     "react-dom": "19.2.6",
+    "rolldown": "1.2.19",
     "tailwind-merge": "^3.6.0",
     "tailwindcss": "^4.1.16",
-    "typescript": "^5.9.3",
-    "typescript-eslint": "^8.46.2",
-    "vite": "^8.0.8",
+    "typescript": "~7.0.2",
+    "vite": "8.3.8",
     "vite-tsconfig-paths": "6.1.1",
-    "vitest": "4.1.1",
+    "vitest": "5.0.3",
     "world-countries": "^5.1.0",
-    "zod": "4.3.6"
+    "zod": "4.6.5"
+  },
+  "peerDependencies": {
+    "@powerhousedao/connect-core": "6.3.18",
+    "@powerhousedao/reactor-api": "6.3.18",
+    "@powerhousedao/reactor-browser": "6.3.18",
+    "@tanstack/react-router": "^1.170.41",
+    "document-model": "6.3.18",
+    "graphql": "^16",
+    "graphql-tag": "^2",
+    "kysely": "^0.28",
+    "react": "^19",
+    "react-dom": "^19",
+    "zod": "^4"
+  },
+  "resolutions": {
+    "@solana-program/system": "0.10.0",
+    "@solana-program/token": "0.9.0",
+    "@solana/kit": "5.5.1",
+    "date-fns": "4.3.0",
+    "rolldown": "1.2.19",
+    "vite": "8.3.8"
+  },
+  "overrides": {
+    "@solana-program/system": "0.10.0",
+    "@solana-program/token": "0.9.0",
+    "@solana/kit": "5.5.1",
+    "date-fns": "$date-fns",
+    "rolldown": "$rolldown",
+    "vite": "$vite"
   },
   "trustedDependencies": [
     "@apollo/protobufjs",

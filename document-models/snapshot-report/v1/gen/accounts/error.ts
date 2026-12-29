@@ -1,14 +1,14 @@
 export type ErrorCode =
-  | "DuplicateAccountError"
-  | "UpdateAccountTypeNotFoundError"
-  | "RemoveAccountNotFoundError";
+  | "DUPLICATE_ACCOUNT"
+  | "UPDATE_ACCOUNT_TYPE_ACCOUNT_NOT_FOUND"
+  | "REMOVE_ACCOUNT_NOT_FOUND";
 
 export interface ReducerError {
   errorCode: ErrorCode;
 }
 
 export class DuplicateAccountError extends Error implements ReducerError {
-  errorCode = "DuplicateAccountError" as ErrorCode;
+  errorCode = "DUPLICATE_ACCOUNT" as ErrorCode;
   constructor(message = "DuplicateAccountError") {
     super(message);
   }
@@ -18,14 +18,14 @@ export class UpdateAccountTypeNotFoundError
   extends Error
   implements ReducerError
 {
-  errorCode = "UpdateAccountTypeNotFoundError" as ErrorCode;
+  errorCode = "UPDATE_ACCOUNT_TYPE_ACCOUNT_NOT_FOUND" as ErrorCode;
   constructor(message = "UpdateAccountTypeNotFoundError") {
     super(message);
   }
 }
 
 export class RemoveAccountNotFoundError extends Error implements ReducerError {
-  errorCode = "RemoveAccountNotFoundError" as ErrorCode;
+  errorCode = "REMOVE_ACCOUNT_NOT_FOUND" as ErrorCode;
   constructor(message = "RemoveAccountNotFoundError") {
     super(message);
   }
@@ -33,6 +33,8 @@ export class RemoveAccountNotFoundError extends Error implements ReducerError {
 
 export const errors = {
   AddSnapshotAccount: { DuplicateAccountError },
+
   UpdateSnapshotAccountType: { UpdateAccountTypeNotFoundError },
+
   RemoveSnapshotAccount: { RemoveAccountNotFoundError },
 };

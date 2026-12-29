@@ -199,7 +199,6 @@ input AddTransactionInput {
   counterPartyAccountId: OID
 }
 
-
 input RemoveTransactionInput {
   id: OID!
 }
