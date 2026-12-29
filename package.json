@@ -1,5 +1,5 @@
 {
-  "name": "powerhouse-operations-package",
+  "name": "ph-operations",
   "version": "1.1.0",
   "license": "AGPL-3.0-only",
   "type": "module",
