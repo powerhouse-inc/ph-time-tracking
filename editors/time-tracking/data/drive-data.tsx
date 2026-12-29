@@ -268,3 +268,11 @@ export function useDriveProblem(): string | undefined {
 export function useDriveWritable(): boolean {
   return useDrive().writable;
 }
+
+/** The server that keeps the drive; undefined for one that is only in this browser. */
+export function useDriveServer():
+  | { base: string; driveId: string }
+  | undefined {
+  const { backend } = useDrive();
+  return backend.kind === "server" ? backend : undefined;
+}

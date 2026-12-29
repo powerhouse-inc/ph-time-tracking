@@ -8,7 +8,9 @@ import {
   ArchivedSwitch,
   Dot,
   EmptyState,
+  hasWords,
   PageHeader,
+  SearchField,
 } from "../components/ui.js";
 import { workspaceApi } from "../lib/api.js";
 import { formatAmount, groupsOf } from "../lib/report.js";
@@ -20,15 +22,21 @@ export default function ProjectsPage() {
   const rows = useRows();
   const [editing, setEditing] = useState<Project | "new">();
   const [showArchived, setShowArchived] = useState(false);
+  const [words, setWords] = useState("");
   const spent = useMemo(
     () => new Map(groupsOf(rows, "project").map((g) => [g.key, g.seconds])),
     [rows],
   );
+  const clientName = (clientId: string | null | undefined) =>
+    clients.find((c) => c.id === clientId)?.name;
   const archived = projects.filter((p) => p.status === "ARCHIVED").length;
 
   return (
     <>
       <PageHeader title="Projects">
+        {projects.length > 5 && (
+          <SearchField label="Find a project" value={words} onType={setWords} />
+        )}
         {manages && (
           <button
             type="button"
@@ -61,7 +69,11 @@ export default function ProjectsPage() {
             </thead>
             <tbody>
               {projects
-                .filter((p) => showArchived || p.status === "ACTIVE")
+                .filter(
+                  (p) =>
+                    (showArchived || p.status === "ACTIVE") &&
+                    hasWords(words, p.name, clientName(p.clientId)),
+                )
                 .sort((a, b) => a.name.localeCompare(b.name))
                 .map((project) => {
                   const seconds = spent.get(project.id) ?? 0;
@@ -79,7 +91,7 @@ export default function ProjectsPage() {
                         </span>
                       </td>
                       <td className="text-tt-muted">
-                        {clients.find((c) => c.id === project.clientId)?.name}
+                        {clientName(project.clientId)}
                       </td>
                       {manages && (
                         <td data-number className="text-tt-muted">

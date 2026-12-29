@@ -8,6 +8,7 @@ import {
   NO_FILTERS,
   PRESETS,
   rangeName,
+  rounded,
   rowsOf,
   select,
   stepRange,
@@ -171,6 +172,34 @@ describe("a period", () => {
     const weeks = barsOf(rows, quarter);
     expect(weeks).toHaveLength(14);
     expect(weeks.reduce((sum, b) => sum + b.seconds, 0)).toBe(6 * 3600);
+  });
+});
+
+describe("rounding", () => {
+  it("takes each entry to the nearest step, with its worth", () => {
+    const [last] = rowsOf(
+      [
+        {
+          id: "s",
+          ownerAddress: "0xaaaa",
+          timeZone: null,
+          running: null,
+          entries: [
+            entry("a", 8, 1, {
+              end: new Date(2026, 5, 8, 10, 8).toISOString(),
+            }),
+          ],
+        },
+      ],
+      workspace,
+    );
+    expect(rounded([last!], 15)).toMatchObject([
+      { seconds: 75 * 60, amount: 125 },
+    ]);
+    expect(rounded([last!], 0)).toMatchObject([{ seconds: 68 * 60 }]);
+    expect(rounded([{ ...last!, seconds: 60 }], 15)).toMatchObject([
+      { seconds: 0, amount: 0 },
+    ]);
   });
 });
 

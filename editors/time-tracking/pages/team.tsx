@@ -5,7 +5,9 @@ import {
   ArchivedSwitch,
   Avatar,
   InlineText,
+  hasWords,
   PageHeader,
+  SearchField,
 } from "../components/ui.js";
 import { sameAddress } from "../lib/address.js";
 import { workspaceApi } from "../lib/api.js";
@@ -26,6 +28,7 @@ export default function TeamPage() {
   const me = useMe();
   const rows = useRows();
   const [showArchived, setShowArchived] = useState(false);
+  const [words, setWords] = useState("");
   const thisWeek = useMemo(() => {
     const monday = startOfWeek();
     const own = rows.filter((row) => new Date(row.start) >= monday);
@@ -40,7 +43,11 @@ export default function TeamPage() {
 
   return (
     <>
-      <PageHeader title="Team" />
+      <PageHeader title="Team">
+        {members.length > 5 && (
+          <SearchField label="Find a person" value={words} onType={setWords} />
+        )}
+      </PageHeader>
       <AddMember />
       <div className="tt-card overflow-x-auto">
         <table className="tt-table">
@@ -56,7 +63,11 @@ export default function TeamPage() {
           </thead>
           <tbody>
             {members
-              .filter((m) => showArchived || m.status !== "ARCHIVED")
+              .filter(
+                (m) =>
+                  (showArchived || m.status !== "ARCHIVED") &&
+                  hasWords(words, m.name, m.address ?? ""),
+              )
               .map((member) => {
                 const isArchived = member.status === "ARCHIVED";
                 const label = `${isArchived ? "Restore" : "Archive"} ${member.name}`;

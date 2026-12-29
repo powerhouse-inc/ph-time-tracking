@@ -61,6 +61,20 @@ export function rowsOf(
     .sort((a, b) => Date.parse(b.start) - Date.parse(a.start));
 }
 
+/** What entries can be rounded to, in minutes; 0 leaves them as they are. */
+export const ROUNDINGS = [0, 5, 15, 30, 60] as const;
+
+/** Each entry to the nearest so many minutes, as bills often have them. */
+export function rounded(rows: readonly Row[], minutes: number): readonly Row[] {
+  if (!minutes) return rows;
+  const step = minutes * 60;
+  return rows.map((row) => {
+    const seconds = Math.round(row.seconds / step) * step;
+    const amount = row.seconds && (row.amount * seconds) / row.seconds;
+    return { ...row, seconds, amount };
+  });
+}
+
 /* ---- periods ---- */
 
 /** From a midnight up to, but without, another. */

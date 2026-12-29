@@ -55,12 +55,14 @@ export async function probeDrive(
     : probeVerdict(reply.status, reply.body);
 }
 
-async function auth<T>(
+/** Asks one of the server's services in the person's name. */
+export async function ask<T>(
   base: string,
+  service: string,
   query: string,
   variables: Record<string, unknown>,
 ): Promise<Answer<T>> {
-  const reply = await post(`${base}/graphql/auth`, query, variables);
+  const reply = await post(`${base}/graphql/${service}`, query, variables);
   return "failed" in reply
     ? { error: unreachable(reply.failed) }
     : (readAnswer(reply.status, reply.body) as Answer<T>);
@@ -72,8 +74,9 @@ export async function askMayChange(
   driveId: string,
 ): Promise<boolean | undefined> {
   return mayChange(
-    await auth(
+    await ask(
       base,
+      "auth",
       `query C($id: String!) { canExecuteOperation(documentIdOrSlug: $id, operationType: "ADD_FILE") }`,
       { id: driveId },
     ),

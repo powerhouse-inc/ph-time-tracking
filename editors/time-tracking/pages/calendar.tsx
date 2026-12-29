@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { MonthGrid } from "../components/calendar/month-grid.js";
 import { TimeGrid } from "../components/calendar/time-grid.js";
 import { EntryDialog } from "../components/entry-dialog.js";
+import { ProjectBar } from "../components/project-bar.js";
 import { TimeHeader } from "../components/time-header.js";
 import { Segments, Stepper } from "../components/ui.js";
 import {
@@ -30,6 +31,7 @@ export default function CalendarPage() {
   const [date, setDate] = useState(() => new Date());
   const [editing, setEditing] = useState<{ entry?: TimeEntry; span?: Span }>();
 
+  const days = view === "week" ? getWeek(date) : [date];
   // The line of the present and a running entry move with the clock.
   const now = useNow(30_000);
   const shown = useMemo<readonly TimeEntry[]>(() => {
@@ -69,29 +71,32 @@ export default function CalendarPage() {
           onPick={setView}
         />
       </TimeHeader>
-      <div className="tt-card min-h-0 flex-1 overflow-hidden">
-        {view === "month" ? (
-          <MonthGrid
-            date={date}
-            entries={shown}
-            onOpen={open}
-            onDay={(day) => {
-              setDate(day);
-              setView("day");
-            }}
-          />
-        ) : (
-          <TimeGrid
-            key={view}
-            days={view === "week" ? getWeek(date) : [date]}
-            entries={shown}
-            runningId={running?.id}
-            now={now}
-            onOpen={open}
-            onAdd={log && ((span) => setEditing({ span }))}
-            onChange={log && ((id, span) => log.update([id], span))}
-          />
-        )}
+      <div className="tt-card flex min-h-0 flex-1 flex-col overflow-hidden">
+        {view !== "month" && <ProjectBar days={days} entries={shown} />}
+        <div className="min-h-0 flex-1">
+          {view === "month" ? (
+            <MonthGrid
+              date={date}
+              entries={shown}
+              onOpen={open}
+              onDay={(day) => {
+                setDate(day);
+                setView("day");
+              }}
+            />
+          ) : (
+            <TimeGrid
+              key={view}
+              days={days}
+              entries={shown}
+              runningId={running?.id}
+              now={now}
+              onOpen={open}
+              onAdd={log && ((span) => setEditing({ span }))}
+              onChange={log && ((id, span) => log.update([id], span))}
+            />
+          )}
+        </div>
       </div>
       {editing && log && (
         <EntryDialog

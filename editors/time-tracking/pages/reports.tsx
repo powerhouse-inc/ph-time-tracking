@@ -12,6 +12,8 @@ import {
   csvOf,
   NO_FILTERS,
   rangeKey,
+  rounded,
+  ROUNDINGS,
   select,
   thisWeek,
   type Grouping,
@@ -38,9 +40,10 @@ export default function ReportsPage() {
   const [filters, setFilters] = useState(
     person ? { ...NO_FILTERS, people: [person] } : NO_FILTERS,
   );
+  const [minutes, setMinutes] = useState(0);
   const rows = useMemo(
-    () => select(all, range, filters),
-    [all, range, filters],
+    () => rounded(select(all, range, filters), minutes),
+    [all, range, filters, minutes],
   );
   // What the time is worth is for the people who set the rates.
   const money = manages ? currency : undefined;
@@ -64,16 +67,34 @@ export default function ReportsPage() {
         </button>
         <PdfButton
           disabled={rows.length === 0}
-          report={() =>
-            view === "summary"
-              ? printedSummary(name, rows, range, by, money)
-              : printedEntries(name, rows, range, money)
-          }
+          report={() => {
+            const report =
+              view === "summary"
+                ? printedSummary(name, rows, range, by, money)
+                : printedEntries(name, rows, range, money);
+            const note = `Each entry is rounded to ${minutes} minutes.`;
+            return minutes
+              ? { ...report, about: [...report.about, note] }
+              : report;
+          }}
         />
       </PageHeader>
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <RangePicker range={range} onPick={setRange} />
         <ReportFilters rows={all} filters={filters} onChange={setFilters} />
+        <select
+          className="tt-input"
+          aria-label="Rounding"
+          title="Rounding of each entry"
+          value={minutes}
+          onChange={(event) => setMinutes(Number(event.target.value))}
+        >
+          {ROUNDINGS.map((one) => (
+            <option key={one} value={one}>
+              {one ? `Rounded to ${one} min` : "Not rounded"}
+            </option>
+          ))}
+        </select>
       </div>
       {rows.length === 0 ? (
         <EmptyState title="No time in this report">

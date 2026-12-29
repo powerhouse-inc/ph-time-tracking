@@ -77,6 +77,12 @@ async function sheetOf({ address, name }: Person): Promise<string> {
   return id;
 }
 
+/** Notes where the person works, for whoever tells their days and hours elsewhere. */
+export const setTimeZone = (sheetId: string, timeZone: string) =>
+  inTurn(() =>
+    connection().write(sheetId, [Timesheet.actions.setTimeZone({ timeZone })]),
+  );
+
 /* ---- a person's hours ---- */
 
 export type Details = Pick<
@@ -118,6 +124,20 @@ export function timeLog(me: Person, sheetId: string | undefined) {
       change(
         ...ids.map((id) =>
           sheet.updateEntry({ id, ...patch, tags: patch.tags?.slice() }),
+        ),
+      ),
+    /** Gives a tag another name in all of them, or takes it off. */
+    retag: (entries: readonly TimeEntry[], from: string, to?: string) =>
+      change(
+        ...entries.map(({ id, tags }) =>
+          sheet.updateEntry({
+            id,
+            tags: [
+              ...new Set(
+                tags.flatMap((tag) => (tag === from ? (to ?? []) : tag)),
+              ),
+            ],
+          }),
         ),
       ),
     remove: (entries: readonly TimeEntry[]) =>

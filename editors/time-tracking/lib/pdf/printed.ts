@@ -94,7 +94,7 @@ export function printedEntries(
         row.description || "No description",
         [row.project?.name, row.client?.name].filter(Boolean).join(" · "),
         row.person,
-        `${new Date(row.start).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}, ${formatTimeOfDay(row.start)} – ${formatTimeOfDay(row.end)}`,
+        `${new Date(row.start).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}\n${formatTimeOfDay(row.start)} – ${formatTimeOfDay(row.end)}`,
         formatDuration(row.seconds),
         ...(money
           ? [row.billable ? formatAmount(row.amount, money) : "–"]

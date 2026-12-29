@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { colorFor } from "../lib/colors.js";
 
@@ -28,6 +28,52 @@ export function Dot({ color }: { color: string }) {
     />
   );
 }
+
+/** A project's name in its colour, as far as that can be read. */
+export function ProjectName({ name, color }: { name: string; color: string }) {
+  return (
+    <span
+      className="truncate font-medium"
+      style={{
+        color: `color-mix(in srgb, ${color} 62%, var(--color-tt-text))`,
+      }}
+    >
+      {name}
+    </span>
+  );
+}
+
+/** Narrows a list to what has the typed words. */
+export function SearchField({
+  label,
+  value,
+  onType,
+}: {
+  label: string;
+  value: string;
+  onType: (words: string) => void;
+}) {
+  return (
+    <span className="relative inline-flex min-w-0">
+      <Search
+        size={16}
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-tt-muted"
+      />
+      <input
+        type="search"
+        className="tt-input w-52 pl-9!"
+        aria-label={label}
+        placeholder={label}
+        value={value}
+        onChange={(event) => onType(event.target.value)}
+      />
+    </span>
+  );
+}
+
+export const hasWords = (words: string, ...texts: (string | undefined)[]) =>
+  texts.join(" ").toLowerCase().includes(words.trim().toLowerCase());
 
 export function PageHeader({
   title,

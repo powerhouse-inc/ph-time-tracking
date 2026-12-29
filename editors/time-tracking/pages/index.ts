@@ -5,7 +5,9 @@ import {
   Clock,
   Folder,
   LayoutDashboard,
+  Plug,
   Settings,
+  Tag,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -14,9 +16,11 @@ import type { Rights } from "../lib/roles.js";
 import CalendarPage from "./calendar.js";
 import ClientsPage from "./clients.js";
 import DashboardPage from "./dashboard.js";
+import IntegrationsPage from "./integrations.js";
 import ProjectsPage from "./projects.js";
 import ReportsPage from "./reports.js";
 import SettingsPage from "./settings.js";
+import TagsPage from "./tags.js";
 import TeamPage from "./team.js";
 import TimerPage from "./timer.js";
 import TimesheetPage from "./timesheet.js";
@@ -79,10 +83,23 @@ const manage: Page[] = [
     needs: "manages",
   },
   {
+    path: "/tags",
+    name: "Tags",
+    icon: Tag,
+    Component: TagsPage,
+  },
+  {
     path: "/team",
     name: "Team",
     icon: Users,
     Component: TeamPage,
+    needs: "controls",
+  },
+  {
+    path: "/integrations",
+    name: "Integrations",
+    icon: Plug,
+    Component: IntegrationsPage,
     needs: "controls",
   },
   {

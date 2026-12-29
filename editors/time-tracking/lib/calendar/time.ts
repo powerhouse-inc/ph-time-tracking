@@ -44,6 +44,13 @@ export function step(date: Date, view: CalendarView, by: number): Date {
   return addDays(date, view === "week" ? by * 7 : by);
 }
 
+/** The number of a week in its year, as calendars print it. */
+export function weekNumber(date: Date): number {
+  const thursday = addDays(startOfWeek(date), 3);
+  const first = startOfWeek(new Date(thursday.getFullYear(), 0, 4));
+  return 1 + Math.round((+startOfWeek(date) - +first) / (7 * 864e5));
+}
+
 export function formatPeriod(date: Date, view: CalendarView): string {
   if (view === "day")
     return date.toLocaleDateString([], {
@@ -55,11 +62,11 @@ export function formatPeriod(date: Date, view: CalendarView): string {
   if (view === "month")
     return date.toLocaleDateString([], { month: "long", year: "numeric" });
   const monday = startOfWeek(date);
-  return new Intl.DateTimeFormat([], {
+  return `${new Intl.DateTimeFormat([], {
     month: "short",
     day: "numeric",
     year: "numeric",
-  }).formatRange(monday, addDays(monday, 6));
+  }).formatRange(monday, addDays(monday, 6))} · W${weekNumber(date)}`;
 }
 
 export const isToday = (day: Date) => localDayKey(day) === localDayKey();

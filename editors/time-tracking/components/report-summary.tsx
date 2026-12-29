@@ -46,7 +46,7 @@ export function Breakdown({
 } & Money) {
   const { manages } = useRights();
   const groups = groupsOf(rows, by);
-  const { seconds } = sumOf(rows);
+  const { seconds, amount } = sumOf(rows);
   return (
     <section className="tt-card" aria-label="Where the time went">
       <div className="border-b border-tt-line p-3">
@@ -81,6 +81,12 @@ export function Breakdown({
                   money={money}
                 />
               ))}
+              <tr className="font-semibold">
+                <td>Total</td>
+                <td data-number>{formatDuration(seconds)}</td>
+                <td data-number>100%</td>
+                {money && <td data-number>{formatAmount(amount, money)}</td>}
+              </tr>
             </tbody>
           </table>
         </div>

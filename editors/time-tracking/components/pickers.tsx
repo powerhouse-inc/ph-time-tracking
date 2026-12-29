@@ -7,7 +7,7 @@ import { tagsIn } from "../lib/entries.js";
 import { useRights, useSheets, useWorkspace } from "../lib/space.js";
 import { OptionList, type Option } from "./option-list.js";
 import { Popover } from "./popover.js";
-import { Dot } from "./ui.js";
+import { Dot, ProjectName } from "./ui.js";
 
 export function ProjectPicker({
   value,
@@ -45,9 +45,7 @@ export function ProjectPicker({
         chosen ? (
           <>
             <Dot color={chosen.color} />
-            <span className="truncate font-medium text-tt-text">
-              {chosen.name}
-            </span>
+            <ProjectName {...chosen} />
             {client && (
               <span className="hidden truncate lg:inline!">· {client}</span>
             )}

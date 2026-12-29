@@ -2,7 +2,11 @@ import { Menu } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDriveProblem, useDriveWritable } from "../data/drive-data.js";
 import { ChangeRefused } from "../lib/api.js";
-import { useMaybeWorkspace, useRights } from "../lib/space.js";
+import {
+  useMaybeWorkspace,
+  useRights,
+  useTimeZoneNoted,
+} from "../lib/space.js";
 import { toast } from "../lib/toast.js";
 import { Link, usePathname } from "../nav.js";
 import { mayOpen, pageAt, TABS } from "../pages/index.js";
@@ -27,6 +31,7 @@ function useRefusals() {
 /** The app's frame: the menu, the timer, and the open page. */
 export function AppShell() {
   useRefusals();
+  useTimeZoneNoted();
   const path = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   if (!useMaybeWorkspace()) return <FirstRun />;

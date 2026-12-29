@@ -32,7 +32,7 @@ import {
   type Span,
 } from "../../lib/time.js";
 
-const AXIS = "3.25rem";
+const AXIS = "4rem";
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 /** A pointer that moves less than this was a click. */
 const CLICK_SLACK = 4;
@@ -244,16 +244,20 @@ export function TimeGrid({
               <div
                 key={localDayKey(day)}
                 aria-current={isToday(day) ? "date" : undefined}
-                className={`flex flex-col items-center gap-0.5 border-l border-tt-line/60 py-2 text-xs ${
+                className={`flex flex-wrap items-center justify-center gap-x-2 border-l border-tt-line/60 px-1 py-2 text-xs ${
                   isToday(day) ? "text-tt-accent" : "text-tt-muted"
                 }`}
               >
-                <span className="font-semibold">
-                  {day.toLocaleDateString([], { weekday: "short" })}{" "}
+                <span className="text-xl font-semibold tabular-nums md:text-2xl!">
                   {day.getDate()}
                 </span>
-                <span className="hidden text-[11px] text-tt-muted tabular-nums sm:inline!">
-                  {total > 0 ? formatDuration(total) : "–"}
+                <span className="flex flex-col">
+                  <span className="font-semibold uppercase">
+                    {day.toLocaleDateString([], { weekday: "short" })}
+                  </span>
+                  <span className="hidden text-[11px] text-tt-muted tabular-nums sm:inline!">
+                    {formatDuration(total)}
+                  </span>
                 </span>
               </div>
             );
@@ -271,7 +275,7 @@ export function TimeGrid({
               className="absolute right-2 -translate-y-1/2 text-[11px] text-tt-muted tabular-nums"
               style={{ top: hour * HOUR_HEIGHT }}
             >
-              {String(hour).padStart(2, "0")}:00
+              {formatTimeOfDay(atMinutes(days[0]!, hour * 60).toISOString())}
             </span>
           ))}
         </div>

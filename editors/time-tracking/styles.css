@@ -20,7 +20,7 @@
   --color-tt-bad: #c02639;
   --color-tt-warn: #96600a;
   --color-tt-stop: #d9304a;
-  /* The side menu is plum in both themes. */
+  /* The side menu is dark in both themes. */
   --color-tt-side: #2c1338;
   --color-tt-sideon: #47295a;
   --color-tt-sidetext: #f3eaf7;
@@ -30,20 +30,21 @@
 }
 
 .dark {
-  --color-tt-page: #1b1020;
-  --color-tt-surface: #251730;
-  --color-tt-hover: #33213f;
-  --color-tt-line: #3b2948;
-  --color-tt-edge: #5d4a6b;
-  --color-tt-muted: #b5a5c0;
-  --color-tt-text: #f5eef8;
-  --color-tt-accent: #f0a3e6;
-  --color-tt-bar: #6a4a72;
+  --color-tt-page: #1b1b1b;
+  --color-tt-surface: #212121;
+  --color-tt-hover: #303030;
+  --color-tt-line: #363636;
+  --color-tt-edge: #5c5c5c;
+  --color-tt-muted: #b0adb1;
+  --color-tt-text: #f7f5f8;
+  --color-tt-accent: #e8a0de;
+  --color-tt-bar: #6f4a70;
   --color-tt-good: #55cd83;
   --color-tt-bad: #ff8b98;
   --color-tt-warn: #e8b04b;
-  --color-tt-side: #150b1a;
-  --color-tt-sideon: #38224a;
+  --color-tt-side: #0d0d0d;
+  --color-tt-sideon: #47234a;
+  --color-tt-sidemuted: #a9a6aa;
   --shadow-tt-panel: 0 1px 2px rgb(0 0 0 / 30%);
   --shadow-tt-float: 0 10px 34px rgb(0 0 0 / 50%);
 }
@@ -244,13 +245,21 @@
     @apply m-0 h-dvh max-h-none w-64 max-w-[85vw] bg-tt-side;
   }
   :is(.tt-modal, .tt-drawer)::backdrop {
-    background: rgb(26 10 33 / 50%);
+    background: rgb(12 8 14 / 55%);
+  }
+  .tt-toasts:popover-open {
+    @apply pointer-events-none fixed inset-x-4 top-auto bottom-18 m-0 flex w-auto flex-col items-center gap-2 overflow-visible border-0 bg-transparent p-0;
+  }
+  @media (width >= 48rem) {
+    .tt-toasts:popover-open {
+      bottom: 1.25rem;
+    }
   }
   .tt-toast {
     @apply pointer-events-auto flex max-w-sm items-center gap-3 rounded-xl px-4 py-2.5 text-sm shadow-tt-float;
-    background: #2c1338;
+    background: #26202a;
     color: #fff;
-    border: 1px solid #5d4a6b;
+    border: 1px solid #5f5763;
     animation: tt-rise 160ms ease-out;
   }
   .tt-toast[data-kind="error"] {

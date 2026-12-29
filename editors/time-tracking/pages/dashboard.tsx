@@ -62,7 +62,7 @@ export default function DashboardPage() {
         )}
       </PageHeader>
       <section className="tt-card mb-4 p-4" aria-label="Working now">
-        <h2 className="mb-3 font-semibold">
+        <h2 className={`font-semibold ${working.length ? "mb-3" : ""}`}>
           {working.length
             ? `Working now · ${working.length} of ${people.length}`
             : "Nobody has a timer running"}

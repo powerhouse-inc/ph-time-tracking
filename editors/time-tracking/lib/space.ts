@@ -1,9 +1,9 @@
 /** What the open drive holds, as the views need it, and who is looking at it. */
 import { useUser } from "@powerhousedao/reactor-browser";
 import type { TimeEntry } from "document-models/timesheet";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useDriveDocuments, useDriveWritable } from "../data/drive-data.js";
-import { timeLog, type TimeLog } from "./api.js";
+import { setTimeZone, timeLog, type TimeLog } from "./api.js";
 import { sameAddress, shortAddress } from "./address.js";
 import {
   readSheets,
@@ -70,6 +70,25 @@ export function useMyTime() {
   };
 }
 const NONE: TimeEntry[] = [];
+
+/** Keeps the time zone on the person's own sheet: bots and webhooks tell hours by it. */
+export function useTimeZoneNoted() {
+  const me = useMe();
+  const writable = useDriveWritable();
+  const sheet = useSheets().find((s) =>
+    sameAddress(s.ownerAddress, me?.address),
+  );
+  const id = sheet?.id;
+  const noted = sheet?.timeZone;
+  const isNoted = useRef(false);
+  useEffect(() => {
+    if (!id || !writable || isNoted.current) return;
+    // Once each visit: two devices in different zones would never agree.
+    isNoted.current = true;
+    const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (here && here !== noted) setTimeZone(id, here).catch(() => undefined);
+  }, [id, noted, writable]);
+}
 
 /** The hours this person may see in reports: everybody's, or only their own. */
 export function useRows(): Row[] {
