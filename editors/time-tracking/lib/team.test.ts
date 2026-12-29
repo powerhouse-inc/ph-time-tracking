@@ -71,6 +71,18 @@ describe("the team's time", () => {
       ["cy", 2],
     ]);
   });
+  it("knows when somebody last worked, whatever they entered ahead", () => {
+    const ahead = [sheet("ada", 1, 8, 12), sheet("bo", 12)];
+    const [ada, bo] = teamTime(
+      workspace,
+      ahead,
+      rowsOf(ahead, workspace),
+      week,
+      now,
+    );
+    expect(ada!.lastEnd).toBe(new Date(2026, 5, 8, 11).toISOString());
+    expect(bo!.lastEnd).toBeUndefined();
+  });
   it("has whoever tracks right now, in the team or not", () => {
     const running = {
       id: "now",

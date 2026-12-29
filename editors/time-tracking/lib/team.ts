@@ -20,7 +20,7 @@ export interface PersonTime extends Sum {
   rows: Row[];
   /** Logged since midnight; a running timer is not in it. */
   today: number;
-  /** When they last stopped working. */
+  /** When they last stopped working; time entered ahead doesn't count. */
   lastEnd: string | undefined;
   /** The seconds they are meant to work in the period, if that is set. */
   planned: number | undefined;
@@ -68,7 +68,7 @@ export function teamTime(
       running: sheet?.running ?? undefined,
       rows: own,
       today: totalSeconds(all.filter((row) => dayOf(row) === today)),
-      lastEnd: all[0]?.end,
+      lastEnd: all.find((row) => new Date(row.start) <= now)?.end,
       planned: member?.weeklyHours
         ? member.weeklyHours * weeks * 3600
         : undefined,
