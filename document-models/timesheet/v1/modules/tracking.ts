@@ -2,7 +2,9 @@
  * The Timesheet tracking operations of version 1: their errors and reducers.
  */
 import {
+  AddEntriesInput,
   AddEntryInput,
+  DeleteEntriesInput,
   DeleteEntryInput,
   DiscardTimerInput,
   SetOwnerInput,
@@ -148,6 +150,30 @@ export const timesheetTracking = timesheetModel.module("tracking", {
           billable: input.billable,
           tags: input.tags,
         });
+      },
+    }),
+    addEntries: scopes.global({
+      input: AddEntriesInput,
+      errors: [DuplicateEntryIdError, InvalidTimeRangeError],
+      reduce(state, { entries }) {
+        const ids = new Set(state.entries.map((entry) => entry.id));
+        if (state.running) ids.add(state.running.id);
+        for (const entry of entries) {
+          if (ids.has(entry.id))
+            throw new DuplicateEntryIdError("Entry id already exists");
+          if (endsBefore(entry.end, entry.start))
+            throw new InvalidTimeRangeError("End must be after start");
+          ids.add(entry.id);
+        }
+        for (const entry of entries)
+          state.entries.push({ ...entry, projectId: entry.projectId ?? null });
+      },
+    }),
+    deleteEntries: scopes.global({
+      input: DeleteEntriesInput,
+      reduce(state, input) {
+        const ids = new Set(input.ids);
+        state.entries = state.entries.filter((entry) => !ids.has(entry.id));
       },
     }),
     updateEntry: scopes.global({

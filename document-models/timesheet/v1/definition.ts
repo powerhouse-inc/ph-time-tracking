@@ -86,6 +86,18 @@ export const AddEntryInput = ph.input("AddEntryInput", {
   },
 });
 
+export const AddEntriesInput = ph.input("AddEntriesInput", {
+  fields: {
+    entries: ph.list(ph.ref(AddEntryInput, { required: true }), {
+      required: true,
+    }),
+  },
+});
+
+export const DeleteEntriesInput = ph.input("DeleteEntriesInput", {
+  fields: { ids: ph.list(ph.OID({ required: true }), { required: true }) },
+});
+
 export const UpdateEntryInput = ph.input("UpdateEntryInput", {
   fields: {
     id: ph.OID({ required: true }),

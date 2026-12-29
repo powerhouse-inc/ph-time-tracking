@@ -174,23 +174,23 @@ async function sheetNews(
 ): Promise<News | null> {
   const now = new Map(entriesIn(state).map((one) => [one.id, one]));
   const idOf = (entryId: string) => `${documentId}:${entryId}`;
-  const write = (entries: Iterable<KnownEntry>) => {
+  const write = async (entries: Iterable<KnownEntry>) => {
     const rows = [...entries].map((one) => ({
       id: idOf(one.id),
       document_id: documentId,
       known: JSON.stringify(one),
     }));
-    return rows.length === 0
-      ? undefined
-      : trx
-          .insertInto("entries")
-          .values(rows)
-          .onConflict((oc) =>
-            oc.column("id").doUpdateSet((eb) => ({
-              known: eb.ref("excluded.known"),
-            })),
-          )
-          .execute();
+    // A first snapshot can hold years of entries. Stay below the SQL parameter limit.
+    for (let i = 0; i < rows.length; i += 1000)
+      await trx
+        .insertInto("entries")
+        .values(rows.slice(i, i + 1000))
+        .onConflict((oc) =>
+          oc.column("id").doUpdateSet((eb) => ({
+            known: eb.ref("excluded.known"),
+          })),
+        )
+        .execute();
   };
   const known = async () => {
     const rows = await trx
@@ -209,6 +209,38 @@ async function sheetNews(
       .where("document_id", "=", documentId)
       .execute();
     await write(now.values());
+  }
+  const { type, input } = operation.action;
+  if (!operation.error && type === "ADD_ENTRIES" && read === "NEXT") {
+    const { entries } = input as { entries: { id: string }[] };
+    await write(entries.flatMap(({ id }) => now.get(id) ?? []));
+  }
+  if (!operation.error && type === "DELETE_ENTRIES") {
+    const ids = new Set((input as { ids: string[] }).ids);
+    if (ids.size === 0) return null;
+    await trx
+      .deleteFrom("entries")
+      .where("id", "in", Array.from(ids, idOf))
+      .execute();
+    // A pending edit would otherwise be reported as a deletion at delivery.
+    const pending = await trx
+      .selectFrom("news")
+      .select(["id", "happened"])
+      .where("document_id", "=", documentId)
+      .execute();
+    const cancel = pending.filter(({ happened }) => {
+      const event = JSON.parse(happened) as Happened;
+      return event.kind === "ENTRY" && ids.has(event.entryId);
+    });
+    if (cancel.length)
+      await trx
+        .deleteFrom("news")
+        .where(
+          "id",
+          "in",
+          cancel.map((row) => row.id),
+        )
+        .execute();
   }
   if (!step) return null;
   const { id } = operation.action.input as { id?: string };

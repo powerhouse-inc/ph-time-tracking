@@ -18,12 +18,12 @@ const { end: _end, ...timer } = entry;
 /** The state after some actions, and the error of the last one. */
 function after(...steps: Action[]) {
   const document = steps.reduce(
-    (doc, step) => reducer(doc, step as Parameters<typeof reducer>[1]),
+    (doc, step) => reducer(doc, step),
     utils.createDocument(),
   );
   return {
     ...document.state.global,
-    error: document.operations.global?.at(-1)?.error,
+    error: document.operations.global.at(-1)?.error,
   };
 }
 
@@ -183,5 +183,51 @@ describe("an entry", () => {
   it("has to exist to be changed or deleted", () => {
     expect(after(actions.updateEntry({ id: "no" })).error).toMatch(/not found/);
     expect(after(actions.deleteEntry({ id: "no" })).error).toMatch(/not found/);
+  });
+});
+
+describe("entry batches", () => {
+  const other = { ...entry, id: "e2", projectId: undefined };
+  it("adds and removes just the given entries without disturbing a timer", () => {
+    const add = actions.addEntries({ entries: [entry, other] });
+    expect(after(add).entries).toEqual([entry, { ...other, projectId: null }]);
+    expect(
+      after(
+        actions.startTimer({ ...timer, id: "running" }),
+        add,
+        actions.deleteEntries({ ids: ["e2", "gone"] }),
+      ),
+    ).toMatchObject({
+      entries: [entry],
+      running: { id: "running" },
+    });
+  });
+  it("checks every id and time before adding anything", () => {
+    for (const bad of [entry, other, { ...other, id: "running" }]) {
+      const result = after(
+        actions.addEntry(entry),
+        actions.startTimer({ ...timer, id: "running" }),
+        actions.addEntries({ entries: [other, bad] }),
+      );
+      expect(result.error).toMatch(/already exists/);
+      expect(result.entries).toEqual([entry]);
+    }
+    const result = after(
+      actions.addEntries({ entries: [entry, { ...other, end: at("08:00") }] }),
+    );
+    expect(result.error).toMatch(/after start/);
+    expect(result.entries).toEqual([]);
+  });
+  it("checks a batch against a large sheet", () => {
+    const entries = Array.from({ length: 10000 }, (_, i) => ({
+      ...entry,
+      id: String(i),
+    }));
+    const result = after(
+      actions.addEntries({ entries }),
+      actions.addEntries({ entries: [entry, entries[9999]] }),
+    );
+    expect(result.entries).toHaveLength(10000);
+    expect(result.error).toMatch(/already exists/);
   });
 });

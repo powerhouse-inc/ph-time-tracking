@@ -9,6 +9,7 @@ import {
   Plug,
   Settings,
   Tag,
+  Upload,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -25,6 +26,7 @@ export type PagePath =
   | "/tags"
   | "/team"
   | "/integrations"
+  | "/import"
   | "/settings";
 
 export interface Page {
@@ -113,7 +115,18 @@ export const MENU: { heading: string; pages: Page[] }[] = [
 /** What a phone's bottom bar holds; the rest is in the menu. */
 export const TABS = [timer, calendar, reports];
 
-const PAGES = [...TIME_VIEWS, dashboard, reports, ...manage];
+const PAGES: Page[] = [
+  ...TIME_VIEWS,
+  dashboard,
+  reports,
+  ...manage,
+  {
+    path: "/import",
+    name: "Import from Toggl",
+    icon: Upload,
+    needs: "controls",
+  },
+];
 
 /** The page a path opens; what follows its name, as in `/reports/0x…`, is for the page. */
 export const pageAt = (path: string): Page | undefined =>

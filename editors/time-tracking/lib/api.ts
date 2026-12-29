@@ -11,6 +11,7 @@ import {
 } from "document-models/timetracking-workspace";
 import { connection } from "../data/connection.js";
 import { sameAddress } from "./address.js";
+import type { ImportPlan } from "./import.js";
 import { readSheets, readWorkspace, type Person, type Sheet } from "./read.js";
 import type { Span } from "./time.js";
 
@@ -244,3 +245,115 @@ export const workspaceApi = {
   setRole: (id: string, memberId: string, role: Role) =>
     changeWorkspace(id, setup.setMemberRole({ id: memberId, role })),
 };
+
+/* ---- bringing time over from Toggl ---- */
+
+const BATCH = 500;
+
+export interface ImportResult {
+  clients: number;
+  projects: number;
+  entries: number;
+  batches: { sheetId: string; ids: string[] }[];
+  error?: string;
+}
+
+/** Keep the confirmed batches for both a retry and Undo. */
+export async function importTime(
+  plan: ImportPlan,
+  progress: (result: ImportResult) => void,
+  previous?: ImportResult,
+): Promise<ImportResult> {
+  const result: ImportResult = {
+    clients: previous?.clients ?? 0,
+    projects: previous?.projects ?? 0,
+    entries: previous?.entries ?? 0,
+    batches: [...(previous?.batches ?? [])],
+  };
+  try {
+    const drive = connection();
+    // The last write may have landed even if its reply never arrived.
+    const retry = previous ? await drive.documents() : [];
+    const workspace = readWorkspace(retry);
+    const sheets = readSheets(retry);
+    const turn = (work: () => Promise<void>) =>
+      inTurn(async () => {
+        if (connection() !== drive) throw new Error("The space changed.");
+        await work();
+      });
+    for (const kind of ["clients", "projects"] as const) {
+      const saved = new Set(workspace?.[kind].map(({ id }) => id));
+      while (result[kind] < plan[kind].length) {
+        const from = result[kind];
+        const end = Math.min(from + BATCH, plan[kind].length);
+        const missing = ({ id }: { id: string }) => !saved.has(id);
+        const actions =
+          kind === "clients"
+            ? plan.clients
+                .slice(from, end)
+                .filter(missing)
+                .map((client) => setup.addClient(client))
+            : plan.projects
+                .slice(from, end)
+                .filter(missing)
+                .map((project) => setup.addProject(project));
+        if (actions.length)
+          await turn(() => drive.write(plan.workspaceId, actions));
+        result[kind] = end;
+        progress({ ...result });
+      }
+    }
+    let skip = result.entries;
+    for (const [address, items] of Map.groupBy(
+      plan.entries,
+      (item) => item.owner.address,
+    )) {
+      if (skip >= items.length) {
+        skip -= items.length;
+        continue;
+      }
+      const held = sheets.find((s) => sameAddress(s.ownerAddress, address));
+      const saved = new Set(held?.entries.map(({ id }) => id));
+      let sheetId = skip ? result.batches.at(-1)?.sheetId : held?.id;
+      for (let i = skip; i < items.length; i += BATCH) {
+        const entries = items
+          .slice(i, i + BATCH)
+          .map(({ entry }) => ({ ...entry, tags: [...entry.tags] }));
+        await turn(async () => {
+          sheetId ??= await sheetOf(items[0].owner);
+          const missing = entries.filter(({ id }) => !saved.has(id));
+          if (missing.length)
+            await drive.write(sheetId, [
+              sheet.addEntries({ entries: missing }),
+            ]);
+          result.batches.push({
+            sheetId,
+            ids: entries.map((entry) => entry.id),
+          });
+        });
+        result.entries += entries.length;
+        progress({ ...result });
+      }
+      skip = 0;
+    }
+  } catch (error) {
+    result.error = error instanceof Error ? error.message : String(error);
+  }
+  return result;
+}
+
+export async function undoImport(
+  result: ImportResult,
+  progress: (removed: number) => void,
+) {
+  const drive = connection();
+  let removed = 0;
+  for (const { sheetId, ids } of result.batches) {
+    await inTurn(async () => {
+      if (connection() !== drive) throw new Error("The space changed.");
+      await drive.write(sheetId, [sheet.deleteEntries({ ids })]);
+    });
+    removed += ids.length;
+    progress(removed);
+  }
+}

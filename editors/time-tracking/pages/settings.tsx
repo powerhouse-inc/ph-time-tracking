@@ -1,6 +1,7 @@
 import { InlineText, PageHeader } from "../components/ui.js";
 import { workspaceApi } from "../lib/api.js";
 import { useWorkspace } from "../lib/space.js";
+import { Link } from "../nav.js";
 
 const NAMES = new Intl.DisplayNames(["en"], { type: "currency" });
 const CURRENCIES = Intl.supportedValuesOf("currency");
@@ -35,6 +36,12 @@ export default function SettingsPage() {
             ))}
           </select>
         </label>
+      </div>
+      <div className="tt-card mt-4 flex max-w-xl flex-wrap items-center justify-between gap-3 p-5">
+        <h2 className="font-semibold">Bring your time over from Toggl</h2>
+        <Link href="/import" className="tt-btn-ghost">
+          Import from Toggl
+        </Link>
       </div>
     </>
   );

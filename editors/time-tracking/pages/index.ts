@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 import CalendarPage from "./calendar.js";
 import ClientsPage from "./clients.js";
 import DashboardPage from "./dashboard.js";
+import ImportPage from "./import.js";
 import IntegrationsPage from "./integrations.js";
 import type { PagePath } from "./list.js";
 import ProjectsPage from "./projects.js";
@@ -24,5 +25,6 @@ export const PAGE_CONTENTS: Record<PagePath, ComponentType> = {
   "/tags": TagsPage,
   "/team": TeamPage,
   "/integrations": IntegrationsPage,
+  "/import": ImportPage,
   "/settings": SettingsPage,
 };
