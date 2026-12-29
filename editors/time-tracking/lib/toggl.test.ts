@@ -116,6 +116,21 @@ it("refuses summaries, missing columns, invalid dates, reversed spans and missin
   ]);
 });
 
+it("takes a dash for nothing, and leaves out what has no length", () => {
+  const { rows, issues } = readToggl(
+    [
+      file(
+        "Description,Billable,Duration,Member,Project,Tags,Start date,Start time,Stop date,Stop time\nA - b,No,1:00:00,Ada,-,-,2026-12-01,09:00:00,2026-12-01,10:00:00\nOn,No,-,Ada,-,-,2026-12-01,11:00:00,2026-12-01,11:00:00",
+      ),
+    ],
+    "UTC",
+  );
+  expect(rows).toMatchObject([{ description: "A - b", project: "", tags: [] }]);
+  expect(issues).toMatchObject([
+    { line: 3, reason: expect.stringContaining("no length") },
+  ]);
+});
+
 it("knows the columns of newer exports", () => {
   const { rows, refused } = readToggl(
     [

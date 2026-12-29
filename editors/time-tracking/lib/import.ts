@@ -48,22 +48,11 @@ export interface ImportPlan {
 
 const projectKey = (name: string, client: string) =>
   JSON.stringify([key(name), key(client)]);
+/** Without the project: that may have got another name or client since. */
 const entryKey = (
   address: string,
-  {
-    start,
-    end,
-    description,
-    projectId,
-  }: Pick<TimeEntry, "start" | "end" | "description" | "projectId">,
-) =>
-  JSON.stringify([
-    address,
-    Date.parse(start),
-    Date.parse(end),
-    description,
-    projectId ?? null,
-  ]);
+  { start, end, description }: Pick<TimeEntry, "start" | "end" | "description">,
+) => JSON.stringify([address, Date.parse(start), Date.parse(end), description]);
 
 /** The id of this selection gives each new record a stable id through retries. */
 export function planImport(
@@ -94,17 +83,24 @@ export function planImport(
       project,
     ]),
   );
+  // An export without clients still means the project of that name.
+  const byName = new Map(
+    workspace.projects.map((project) => [key(project.name), project]),
+  );
   const created = new Set<string>();
   const colors = PROJECT_COLORS.map(([, color]) => ({
     color,
     used: workspace.projects.filter((p) => p.color === color).length,
   }));
   const tags = new Map<string, string>();
+  /** How many entries there are of each kind: every one stands for one row. */
+  const held = new Map<string, number>();
   const seen = new Set<string>();
   for (const sheet of sheets) {
     const address = sheet.ownerAddress?.toLowerCase() ?? "";
     for (const entry of sheet.entries) {
-      seen.add(entryKey(address, entry));
+      const identity = entryKey(address, entry);
+      held.set(identity, (held.get(identity) ?? 0) + 1);
       for (const tag of entry.tags) tags.set(key(tag), tag);
     }
     for (const tag of sheet.running?.tags ?? []) tags.set(key(tag), tag);
@@ -121,15 +117,20 @@ export function planImport(
     const name = row.project.trim();
     const client = row.client.trim();
     const projectName = projectKey(name, client);
-    let project = name ? projects.get(projectName) : undefined;
-    const projectId = project?.id ?? (name ? id + "-p" + i : null);
-    const details = { start, end, description, projectId };
-    const identity = entryKey(owner.address, details);
-    if (seen.has(identity)) {
+    const identity = entryKey(owner.address, row);
+    const repeated = seen.has(identity + projectName);
+    seen.add(identity + projectName);
+    const left = held.get(identity) ?? 0;
+    if (repeated || left > 0) {
+      if (!repeated) held.set(identity, left - 1);
       plan.duplicates++;
       continue;
     }
-    seen.add(identity);
+    let project = name
+      ? (projects.get(projectName) ??
+        (client ? undefined : byName.get(key(name))))
+      : undefined;
+    const projectId = project?.id ?? (name ? id + "-p" + i : null);
     if (projectId && !project) {
       let clientId = clients.get(key(client)) ?? null;
       if (client && !clientId) {
@@ -154,7 +155,10 @@ export function planImport(
     }
     const entry = {
       id: id + "-e" + i,
-      ...details,
+      start,
+      end,
+      description,
+      projectId,
       billable,
       tags: [...labels],
     };

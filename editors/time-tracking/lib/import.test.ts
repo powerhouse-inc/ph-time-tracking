@@ -96,7 +96,7 @@ it("reuses archived projects by client, tags and instants, without changing exis
       ben,
       { ...ben, billable: false },
       { ...row, email: "left", client: "Skip" },
-      { ...row, project: "", client: "No link" },
+      { ...row, project: "", client: "No link", description: "Alone" },
     ],
     [sheet],
   );
@@ -157,6 +157,20 @@ it("creates only needed clients and projects, spreads colours and resumes from a
     });
     expect(again.entries).toHaveLength(3 - count);
   }
+});
+
+it("knows an entry whose project got another name or client, and a project without its client", () => {
+  const moved = { ...row, project: "Old name", client: "" };
+  expect(plan([moved], [sheet])).toMatchObject({ entries: [], duplicates: 1 });
+  // The same time on two projects is two entries, of which one is there.
+  const second = { ...row, project: "Second" };
+  expect(plan([row, second]).entries).toHaveLength(2);
+  expect(plan([row, second], [sheet]).entries).toMatchObject([
+    { project: "Second" },
+  ]);
+  const result = plan([{ ...row, client: "" }]);
+  expect(result.projects).toEqual([]);
+  expect(result.entries[0].entry.projectId).toBe("site");
 });
 
 it("yields between batches, stops at failure, resumes and undoes only confirmed ids", async () => {

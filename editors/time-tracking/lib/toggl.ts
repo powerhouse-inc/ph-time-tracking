@@ -181,9 +181,12 @@ export function readToggl(
         });
         continue;
       }
-      const get = (column: string) =>
-        cells[columns.get(column) ?? columns.get(NEWER[column] ?? "") ?? -1] ??
-        "";
+      const get = (column: string) => {
+        const cell =
+          cells[columns.get(column) ?? columns.get(NEWER[column] ?? "") ?? -1];
+        // Newer exports write a dash where there is nothing.
+        return !cell || cell.trim() === "-" ? "" : cell;
+      };
       dates.add(get("start date").trim());
       dates.add(get("end date").trim());
       pending.push({ file, line, get });
@@ -243,6 +246,12 @@ export function readToggl(
     }
     if (end < start) {
       problem("The end is before the start.");
+      continue;
+    }
+    if (end === start) {
+      problem(
+        "This entry has no length. If its timer still runs, stop it in Toggl and export again.",
+      );
       continue;
     }
     rows.push({
