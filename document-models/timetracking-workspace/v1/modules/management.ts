@@ -1,6 +1,7 @@
 /**
  * The TimetrackingWorkspace management operations of version 1: their errors and reducers.
  */
+import type { Member } from "../../index.js";
 import {
   AddClientInput,
   AddMemberInput,
@@ -21,10 +22,33 @@ import {
   DuplicateClientError,
   DuplicateMemberError,
   DuplicateProjectError,
+  LastAdminError,
   MemberNotFoundError,
   ProjectNotFoundError,
   UnknownCurrencyError,
 } from "../errors.js";
+
+type Person = Pick<Member, "address" | "role" | "status">;
+
+const runsSpace = ({ address, role, status }: Person) =>
+  !!address && role === "ADMIN" && status !== "ARCHIVED";
+
+/** Without an admin nobody could run the space, so everybody would have to. */
+function keepAnAdmin(
+  members: readonly Person[],
+  member: Person,
+  change: Partial<Person>,
+) {
+  const after = { ...member, ...change };
+  const stays =
+    runsSpace(after) &&
+    after.address?.toLowerCase() === member.address?.toLowerCase();
+  const hasOther = members.some((one) => one !== member && runsSpace(one));
+  if (runsSpace(member) && !stays && !hasOther)
+    throw new LastAdminError(
+      "The space needs an admin. Give someone else that role first.",
+    );
+}
 
 export const timetrackingWorkspaceManagement =
   timetrackingWorkspaceModel.module("management", {
@@ -76,7 +100,7 @@ export const timetrackingWorkspaceManagement =
       }),
       updateMember: scopes.global({
         input: UpdateMemberInput,
-        errors: [MemberNotFoundError, DuplicateMemberError],
+        errors: [MemberNotFoundError, DuplicateMemberError, LastAdminError],
         reduce(state, input) {
           const member = state.members.find((m) => m.id === input.id);
           if (!member) throw new MemberNotFoundError("Member not found");
@@ -89,30 +113,37 @@ export const timetrackingWorkspaceManagement =
           )
             throw new DuplicateMemberError("Member address already exists");
           // An address or number of hours given as null is taken away.
-          if (input.address !== undefined)
-            member.address = input.address || null;
+          const change = {
+            ...(input.address !== undefined && {
+              address: input.address || null,
+            }),
+            ...(input.status && { status: input.status }),
+          };
+          keepAnAdmin(state.members, member, change);
+          Object.assign(member, change);
           if (input.name) member.name = input.name;
           if (input.avatarUrl) member.avatarUrl = input.avatarUrl;
-          if (input.status) member.status = input.status;
           if (input.weeklyHours !== undefined)
             member.weeklyHours = input.weeklyHours;
         },
       }),
       setMemberRole: scopes.global({
         input: SetMemberRoleInput,
-        errors: [MemberNotFoundError],
+        errors: [MemberNotFoundError, LastAdminError],
         reduce(state, input) {
           const member = state.members.find((m) => m.id === input.id);
           if (!member) throw new MemberNotFoundError("Member not found");
+          keepAnAdmin(state.members, member, { role: input.role });
           member.role = input.role;
         },
       }),
       archiveMember: scopes.global({
         input: ArchiveMemberInput,
-        errors: [MemberNotFoundError],
+        errors: [MemberNotFoundError, LastAdminError],
         reduce(state, input) {
           const member = state.members.find((m) => m.id === input.id);
           if (!member) throw new MemberNotFoundError("Member not found");
+          keepAnAdmin(state.members, member, { status: "ARCHIVED" });
           member.status = "ARCHIVED";
         },
       }),

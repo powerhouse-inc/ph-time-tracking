@@ -12,7 +12,7 @@ import {
   TESTS_A_MINUTE,
   webhookKey,
 } from "./config.js";
-import { Courier, stopOf, type Host, type Stop } from "./courier.js";
+import { Courier, stopOf, type Host } from "./courier.js";
 import { plainAddress } from "./message.js";
 import { checkReach, NotAllowed } from "./public-post.js";
 import { EVENTS, type WebhookEvent, type WebhookForm } from "./schema.js";
@@ -84,7 +84,6 @@ async function infoOf(row: WebhookRow) {
   };
 }
 export type WebhookInfo = Awaited<ReturnType<typeof infoOf>>;
-export type { Stop };
 
 /** Whether this server can keep an address safe at all. */
 export const canKeepAddresses = (): boolean => webhookKey() !== undefined;

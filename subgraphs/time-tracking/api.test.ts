@@ -147,7 +147,7 @@ describe("changing time", () => {
     ).rejects.toThrow("End must be after start");
     await expect(
       change("tt_deleteEntry", { entryLocalId: "none" }, BEN),
-    ).rejects.toThrow("Entry not found");
+    ).rejects.toThrow("There is no such entry.");
     await expect(
       change("tt_addEntry", { ...nine, projectId: "none" }, BEN),
     ).rejects.toThrow("There is no such project.");

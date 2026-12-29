@@ -31,7 +31,11 @@ export interface Row extends TimeEntry {
 
 export function rowsOf(
   sheets: readonly Sheet[],
-  { projects, clients, members }: Workspace,
+  {
+    projects,
+    clients,
+    members,
+  }: Pick<Workspace, "projects" | "clients" | "members">,
 ): Row[] {
   const projectOf = new Map(projects.map((p) => [p.id, p]));
   const clientOf = new Map(clients.map((c) => [c.id, c]));

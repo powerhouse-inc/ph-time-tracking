@@ -40,8 +40,8 @@ export interface Space {
   sheets: SheetHere[];
 }
 
-/** As many documents of one kind as one question reads. */
-const MOST_DOCUMENTS = 1000;
+/** As many documents of a drive as one question reads. */
+const MOST_DOCUMENTS = 2000;
 
 export const refusal = (message: string, code = "FORBIDDEN") =>
   new GraphQLError(message, { extensions: { code } });
@@ -58,28 +58,23 @@ export async function spaceIn(
     drive.fetchIdentifier,
     request,
   );
-  /** The drive's documents of a type that the caller may open. */
-  const readable = async (type: string) => {
-    const { results } = await read.find(
-      { parentId: driveId, type },
-      undefined,
-      { cursor: "", limit: MOST_DOCUMENTS },
-    );
-    const open = new Set<string>(
-      await subgraph.filterReadableDocumentIds(
-        results.map((document) => document.header.id),
-        request,
-      ),
-    );
-    return results.filter((document) => open.has(document.header.id));
-  };
-  const [setups, sheets] = await Promise.all([
-    readable(TimetrackingWorkspace.documentModel.global.id),
-    readable(Timesheet.documentModel.global.id),
-  ]);
-  const setup = setups.find((document) =>
+  const { results } = await read.find({ parentId: driveId }, undefined, {
+    cursor: "",
+    limit: MOST_DOCUMENTS,
+  });
+  const setups = results.filter((document) =>
     TimetrackingWorkspace.utils.isDocumentOfType(document),
   );
+  const sheets = results.filter((document) =>
+    Timesheet.utils.isDocumentOfType(document),
+  );
+  const open = new Set<string>(
+    await subgraph.filterReadableDocumentIds(
+      [...setups, ...sheets].map((document) => document.header.id),
+      request,
+    ),
+  );
+  const setup = setups.find((document) => open.has(document.header.id));
   if (!setup) return null;
 
   const workspace = setup.state.global;
@@ -97,7 +92,7 @@ export async function spaceIn(
     workspaceId: setup.header.id,
     workspace,
     sheets: sheets.flatMap((document) =>
-      Timesheet.utils.isDocumentOfType(document) &&
+      open.has(document.header.id) &&
       (rights.manages ||
         sameAddress(document.state.global.ownerAddress, caller))
         ? [{ id: document.header.id, state: document.state.global }]

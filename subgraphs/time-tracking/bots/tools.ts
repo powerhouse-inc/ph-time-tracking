@@ -23,6 +23,7 @@ import {
 import {
   isWorthOpen,
   lookAt,
+  mayTell,
   named,
   openRows,
   openSheets,
@@ -138,10 +139,11 @@ async function chosen(args: Values, ctx: BotContext) {
 }
 
 function whoseOf(look: Look, ctx: BotContext): string {
-  const seen = openSheets(look, ctx).length;
-  return seen === look.workspace.members.length
+  const people = peopleOf(look);
+  const open = people.filter((person) => mayTell(look, ctx, person));
+  return open.length === people.length
     ? "everybody"
-    : `only those whose time everybody in this chat may see (${seen} of ${look.workspace.members.length} people)`;
+    : `only those whose time everybody in this chat may see (${open.length} of ${people.length} people)`;
 }
 
 /** Hours, and their worth where it may be told. */
@@ -194,8 +196,6 @@ const overview: BotTool = {
     const projectName = (id: string | null | undefined) =>
       workspace.projects.find((one) => one.id === id)?.name ?? null;
     const isActive = ({ status }: { status: string }) => status !== "ARCHIVED";
-    const mayTell = (person: Somebody) =>
-      sheets.some((one) => one.ownerAddress?.toLowerCase() === person.address);
     return answer(look, rows, {
       space: workspace.name,
       now: `${withWeekday(today)} ${clockAt(ctx.now, zone)}`,
@@ -209,9 +209,9 @@ const overview: BotTool = {
               (one) => one.address?.toLowerCase() === person.address,
             )!.role
           ],
-          ...(mayTell(person)
+          ...(mayTell(look, ctx, person)
             ? timeOf(person)
-            : { time: "none yet, or not for everybody in this chat" }),
+            : { time: "not for everybody in this chat" }),
         })),
       projects: workspace.projects.filter(isActive).map((project) => ({
         name: project.name,

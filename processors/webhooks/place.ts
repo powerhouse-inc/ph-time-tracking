@@ -46,7 +46,12 @@ export function placesOf(module: IProcessorHostModule): Places {
   const indexer = () => module.getReadModel<Indexer>("document-indexer");
   const read = async (id: string) => {
     const view = module.getReadModel<View>("document-view");
-    const document = await view.get(id).catch(() => undefined);
+    const document = await view.get(id).catch((error: unknown) => {
+      // Any other failure is passed on, so that it is tried again.
+      if (error instanceof Error && error.name === "DocumentNotFoundError")
+        return undefined;
+      throw error;
+    });
     return document?.state.document.isDeleted ? undefined : document;
   };
   /** Of each drive, once it was found: a space keeps its setup document. */

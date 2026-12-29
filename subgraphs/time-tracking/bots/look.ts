@@ -10,8 +10,8 @@ import type {
 } from "../../../editors/time-tracking/lib/read.js";
 import { rowsOf, type Row } from "../../../editors/time-tracking/lib/report.js";
 import { rightsIn } from "../../../editors/time-tracking/lib/roles.js";
+import { isZone } from "../../../editors/time-tracking/lib/time.js";
 import { Refusal, type BotContext, type Values } from "./agreement.js";
-import { isZone } from "./zone.js";
 
 export const TIMESHEET = "powerhouse/timesheet";
 export const WORKSPACE = "powerhouse/timetracking-workspace";
@@ -141,6 +141,20 @@ export async function somebodyCalled(
   throw new Refusal(sorry(name, false));
 }
 
+/** Whether the bot's owner sees somebody's time: it never tells more than that. */
+const isOwners = (
+  look: Look,
+  { readers: [owner] }: BotContext,
+  { address }: Somebody,
+): boolean => sameAddress(owner, address) || manages(look, owner!);
+
+export const mayTell = (
+  look: Look,
+  ctx: BotContext,
+  person: Somebody,
+): boolean =>
+  isOpenHere(look, ctx, person.address) && isOwners(look, ctx, person);
+
 /** Refuses what somebody who reads the answer may not see, and says how it can be asked. */
 export function requireOpen(
   look: Look,
@@ -148,8 +162,7 @@ export function requireOpen(
   person: Somebody,
 ): void {
   if (isOpenHere(look, ctx, person.address)) {
-    const [owner] = ctx.readers;
-    if (sameAddress(owner, person.address) || manages(look, owner!)) return;
+    if (isOwners(look, ctx, person)) return;
     throw new Refusal(
       `Whoever this bot belongs to may not see the time of ${person.name}, so the bot can’t either.`,
     );

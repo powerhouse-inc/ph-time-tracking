@@ -5,16 +5,6 @@ export const CLOCK = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
 const DAY_MS = 864e5;
 
-export function isZone(name: string | null | undefined): name is string {
-  if (!name) return false;
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: name });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /** The clock on the wall there, as if it were UTC. */
 function wallAt(moment: number, timeZone: string): number {
   const parts = new Intl.DateTimeFormat("en", {

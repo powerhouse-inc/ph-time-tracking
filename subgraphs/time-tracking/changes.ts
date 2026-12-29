@@ -45,6 +45,8 @@ export interface Whose {
   askedBy?: string | null;
   /** By what means, such as "the bot Helper". */
   through?: string | null;
+  /** The entry that is changed or deleted, if it is about one there is. */
+  entryLocalId?: string | null;
 }
 
 export interface Details {
@@ -141,9 +143,15 @@ export async function changeTime(
     const { askedBy } = whose;
     if (askedBy && !(await mayChange(askedBy, owner, space)))
       throw refusal("Whoever asked may not change this time.");
-    const held = space.sheets.find((one) =>
-      sameAddress(one.state.ownerAddress, owner),
+    const { entryLocalId } = whose;
+    // Somebody may have two sheets, if two servers made one at the same time.
+    const held = space.sheets.find(
+      ({ state }) =>
+        sameAddress(state.ownerAddress, owner) &&
+        (!entryLocalId || state.entries.some((one) => one.id === entryLocalId)),
     );
+    if (entryLocalId && !held)
+      throw refusal("There is no such entry.", "ENTRY_NOT_FOUND");
     const member = workspace.members.find(
       (one) => isActive(one) && sameAddress(one.address, owner),
     );

@@ -6,7 +6,7 @@ import {
 } from "@powerhousedao/reactor-api";
 import { hostScalars, ph } from "document-model";
 import type { WorkspaceState } from "../../document-models/timetracking-workspace/index.js";
-import { sameAddress } from "../../editors/time-tracking/lib/address.js";
+import type { Row } from "../../editors/time-tracking/lib/report.js";
 import { decideAccessBy } from "../../processors/webhooks/access.js";
 import { offerToBots } from "./bots/index.js";
 import { changeEntries } from "./change-entries.js";
@@ -20,20 +20,22 @@ import {
   TimetrackingWorkspaceMember,
   TimetrackingWorkspaceProject,
 } from "./schema.js";
-import { spaceIn, type Request } from "./space.js";
+import { spaceIn, type Request, type Space } from "./space.js";
 import {
-  summaryByClient,
-  summaryByDay,
-  summaryByMember,
-  summaryByProject,
-  timeEntries,
-  type Range,
+  byClient,
+  byDay,
+  byPerson,
+  byProject,
+  entryOf,
+  rowsIn,
+  type Asked,
 } from "./time.js";
 import { webhookEntries } from "./webhook-entries.js";
 
-interface TimeArgs extends Range {
-  driveId: string;
-  ownerAddress?: string | null;
+interface Call<A> {
+  args: A;
+  request: Request;
+  subgraph: TimeTrackingSubgraph;
 }
 
 const listOf = <T extends Parameters<typeof ph.ref>[0]>(type: T) =>
@@ -65,22 +67,6 @@ export class TimeTrackingSubgraph extends Subgraph {
     offerToBots();
   }
 
-  private async workspace(driveId: string, request: Request) {
-    return (await spaceIn(this, driveId, request))?.workspace;
-  }
-
-  private async entries(
-    { driveId, ownerAddress, from, to }: TimeArgs,
-    request: Request,
-  ) {
-    const space = await spaceIn(this, driveId, request);
-    const sheets = space?.sheets.filter(
-      ({ state }) =>
-        !ownerAddress || sameAddress(state.ownerAddress, ownerAddress),
-    );
-    return timeEntries(sheets ?? [], space?.workspace ?? null, { from, to });
-  }
-
   static override getSchema(
     schema: SchemaBuilder<TimeTrackingSubgraph>,
   ): readonly SubgraphSchemaEntry<TimeTrackingSubgraph>[] {
@@ -91,6 +77,20 @@ export class TimeTrackingSubgraph extends Subgraph {
       to: ph.String(),
     };
     const drive = { driveId: ph.ID({ required: true }) };
+    /** Answers from the space as the caller sees it; empty where there is none. */
+    const inSpace =
+      <A extends { driveId: string }, T>(
+        answer: (space: Space, args: A) => T[],
+      ) =>
+      async ({ args, request, subgraph }: Call<A>): Promise<T[]> => {
+        const space = await spaceIn(subgraph, args.driveId, request);
+        return space ? answer(space, args) : [];
+      };
+    /** The same for an answer about time. */
+    const ofTime = <T>(answer: (rows: Row[], space: Space) => T[]) =>
+      inSpace((space, args: Asked & { driveId: string }) =>
+        answer(rowsIn(space, args), space),
+      );
     return [
       schema.query("tt_space", {
         description:
@@ -115,81 +115,59 @@ export class TimeTrackingSubgraph extends Subgraph {
       schema.query("tt_timeEntries", {
         args: time,
         type: listOf(TimetrackingEntry),
-        resolve: ({ args, request, subgraph }) =>
-          subgraph.entries(args, request),
+        resolve: ofTime((rows) => rows.map(entryOf)),
       }),
       schema.query("tt_summaryByDay", {
         args: time,
         type: listOf(TimetrackingDaySummary),
-        resolve: async ({ args, request, subgraph }) =>
-          summaryByDay(await subgraph.entries(args, request)),
+        resolve: ofTime(byDay),
       }),
       schema.query("tt_summaryByProject", {
         args: time,
         type: listOf(TimetrackingProjectSummary),
-        resolve: async ({ args, request, subgraph }) =>
-          summaryByProject(await subgraph.entries(args, request)),
+        resolve: ofTime(byProject),
       }),
       schema.query("tt_summaryByClient", {
         args: time,
         type: listOf(TimetrackingClientSummary),
-        resolve: async ({ args, request, subgraph }) =>
-          summaryByClient(await subgraph.entries(args, request)),
+        resolve: ofTime(byClient),
       }),
       schema.query("tt_teamReport", {
         args: { ...drive, from: ph.String(), to: ph.String() },
         type: listOf(TimetrackingMemberSummary),
-        resolve: async ({ args, request, subgraph }) => {
-          const [entries, workspace] = await Promise.all([
-            subgraph.entries(args, request),
-            subgraph.workspace(args.driveId, request),
-          ]);
-          return summaryByMember(
-            entries,
-            new Map(
-              workspace?.members.map((member) => [
-                (member.address ?? "").toLowerCase(),
-                member.name,
-              ]),
-            ),
-          );
-        },
+        resolve: ofTime((rows, { workspace }) => byPerson(rows, workspace)),
       }),
       schema.query("tt_workspaceMembers", {
         args: drive,
         type: listOf(TimetrackingWorkspaceMember),
-        resolve: async ({ args, request, subgraph }) => {
-          const workspace = await subgraph.workspace(args.driveId, request);
-          return (workspace?.members ?? []).map((member) => ({
+        resolve: inSpace(({ workspace }) =>
+          workspace.members.map((member) => ({
             ...member,
             localId: member.id,
-          }));
-        },
+          })),
+        ),
       }),
       schema.query("tt_workspaceProjects", {
         args: drive,
         type: listOf(TimetrackingWorkspaceProject),
-        resolve: async ({ args, request, subgraph }) => {
-          const workspace = await subgraph.workspace(args.driveId, request);
-          return (workspace?.projects ?? []).map((project) => ({
+        resolve: inSpace(({ workspace: { projects, clients } }) =>
+          projects.map((project) => ({
             ...project,
             localId: project.id,
-            clientName: workspace?.clients.find(
-              (client) => client.id === project.clientId,
-            )?.name,
-          }));
-        },
+            clientName: clients.find((one) => one.id === project.clientId)
+              ?.name,
+          })),
+        ),
       }),
       schema.query("tt_workspaceClients", {
         args: drive,
         type: listOf(TimetrackingWorkspaceClient),
-        resolve: async ({ args, request, subgraph }) => {
-          const workspace = await subgraph.workspace(args.driveId, request);
-          return (workspace?.clients ?? []).map((client) => ({
+        resolve: inSpace(({ workspace }) =>
+          workspace.clients.map((client) => ({
             ...client,
             localId: client.id,
-          }));
-        },
+          })),
+        ),
       }),
       ...changeEntries(schema),
       ...webhookEntries(schema),

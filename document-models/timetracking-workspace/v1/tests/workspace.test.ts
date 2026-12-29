@@ -22,6 +22,13 @@ const ada = actions.addMember({
   address: "0xABC",
   role: "ADMIN",
 });
+/** The space keeps an admin, so Ada may go. */
+const cleo = actions.addMember({
+  id: "m0",
+  name: "Cleo",
+  address: "0xC1E0",
+  role: "ADMIN",
+});
 const client = actions.addClient({ id: "c1", name: "Aurora" });
 const project = actions.addProject({
   id: "p1",
@@ -75,6 +82,7 @@ describe("a member", () => {
       },
     ]);
     const changed = after(
+      cleo,
       ada,
       actions.updateMember({
         id: "m1",
@@ -86,7 +94,7 @@ describe("a member", () => {
       }),
       actions.setMemberRole({ id: "m1", role: "MEMBER" }),
     );
-    expect(changed.members[0]).toMatchObject({
+    expect(changed.members[1]).toMatchObject({
       name: "Ada L.",
       address: null,
       avatarUrl: "https://example.org/ada.png",
@@ -95,7 +103,7 @@ describe("a member", () => {
       weeklyHours: 32,
     });
     expect(
-      after(ada, actions.archiveMember({ id: "m1" })).members[0]?.status,
+      after(cleo, ada, actions.archiveMember({ id: "m1" })).members[1]?.status,
     ).toBe("ARCHIVED");
   });
 
@@ -233,5 +241,43 @@ describe("a project", () => {
     expect(after(actions.archiveProject({ id: "no" })).error).toMatch(
       /not found/,
     );
+  });
+});
+
+describe("the last admin", () => {
+  const bob = actions.addMember({
+    id: "m2",
+    name: "Bob",
+    address: "0xDEF",
+    role: "MEMBER",
+  });
+
+  it("stays, whatever the way out", () => {
+    for (const change of [
+      actions.setMemberRole({ id: "m1", role: "MEMBER" }),
+      actions.archiveMember({ id: "m1" }),
+      actions.updateMember({ id: "m1", status: "ARCHIVED" }),
+      actions.updateMember({ id: "m1", address: null }),
+      actions.updateMember({ id: "m1", address: "0x123" }),
+    ]) {
+      const { members, error } = after(ada, bob, change);
+      expect(error).toMatch(/needs an admin/);
+      expect(members[0]).toMatchObject({ role: "ADMIN", address: "0xABC" });
+      expect(members[0]!.status).not.toBe("ARCHIVED");
+    }
+  });
+
+  it("can change their name, and go once there is another", () => {
+    expect(
+      after(ada, bob, actions.updateMember({ id: "m1", name: "Ada L." })).error,
+    ).toBeUndefined();
+    expect(
+      after(
+        ada,
+        bob,
+        actions.setMemberRole({ id: "m2", role: "ADMIN" }),
+        actions.archiveMember({ id: "m1" }),
+      ),
+    ).toMatchObject({ members: [{ status: "ARCHIVED" }, { role: "ADMIN" }] });
   });
 });

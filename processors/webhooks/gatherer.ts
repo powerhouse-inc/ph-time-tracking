@@ -91,9 +91,13 @@ export class Gatherer {
           : setupNews(entry, state as WorkspaceState);
       const isOld = this.now() - Date.parse(operation.timestampUtcMs) > OLD_MS;
       if (!news || isOld) return undefined;
-      const id = `${documentId}:${news.about}`;
       const { happened } = news;
       const doer = doerOf(entry);
+      // What two people do to one thing is news of each.
+      const id = [
+        ...[documentId, news.about],
+        ...[doer.address ?? "", doer.through ?? ""],
+      ].join(":");
       return gather(
         trx,
         { id, documentId, driveId, doer, happened },

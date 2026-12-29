@@ -1,5 +1,5 @@
 import { Archive, RotateCcw } from "lucide-react";
-import type { Member, Role } from "document-models/timetracking-workspace";
+import type { Role } from "document-models/timetracking-workspace";
 import { useMemo, useState, type SubmitEvent } from "react";
 import {
   ArchivedSwitch,
@@ -12,7 +12,7 @@ import {
 import { sameAddress } from "../lib/address.js";
 import { workspaceApi } from "../lib/api.js";
 import { groupsOf } from "../lib/report.js";
-import { isLastAdmin, ROLE_NAMES } from "../lib/roles.js";
+import { ROLE_NAMES } from "../lib/roles.js";
 import { useMe, useRows, useWorkspace } from "../lib/space.js";
 import { formatDuration, startOfWeek } from "../lib/time.js";
 import { toast } from "../lib/toast.js";
@@ -34,12 +34,6 @@ export default function TeamPage() {
     const own = rows.filter((row) => new Date(row.start) >= monday);
     return new Map(groupsOf(own, "person").map((g) => [g.key, g.seconds]));
   }, [rows]);
-
-  /** Runs a change, unless it would leave the space without an admin. */
-  const unlessLast = (member: Member, change: () => Promise<void>) =>
-    isLastAdmin(workspace, member.id)
-      ? refuse("The space needs an admin. Give someone else that role first.")
-      : void change();
 
   return (
     <>
@@ -99,9 +93,7 @@ export default function TeamPage() {
                         label={`Role of ${member.name}`}
                         value={member.role}
                         onPick={(role) =>
-                          unlessLast(member, () =>
-                            workspaceApi.setRole(id, member.id, role),
-                          )
+                          void workspaceApi.setRole(id, member.id, role)
                         }
                       />
                     </td>
@@ -148,11 +140,9 @@ export default function TeamPage() {
                         aria-label={label}
                         title={label}
                         onClick={() =>
-                          unlessLast(member, () =>
-                            workspaceApi.updateMember(id, member.id, {
-                              status: isArchived ? "ACTIVE" : "ARCHIVED",
-                            }),
-                          )
+                          void workspaceApi.updateMember(id, member.id, {
+                            status: isArchived ? "ACTIVE" : "ARCHIVED",
+                          })
                         }
                       >
                         {isArchived ? (

@@ -113,6 +113,26 @@ describe("webhooks", () => {
     ).toMatchObject([{ result: "SENT", status: 200, tries: 1 }]);
   }, 30_000);
 
+  it("tells apart what two people do to one entry at once", async () => {
+    await addWebhook();
+    const { entryLocalId } = await call(
+      "tt_addEntry",
+      { start: "2026-12-28T09:00:00.000Z", end: "2026-12-28T10:00:00.000Z" },
+      BEN,
+    );
+    await arrived();
+    await call("tt_updateEntry", { entryLocalId, description: "Mine" }, BEN);
+    await call("tt_updateEntry", {
+      entryLocalId,
+      ownerAddress: BEN,
+      billable: true,
+    });
+    await arrived(3);
+    const told = got.slice(1).map(({ text }) => text);
+    expect(told.some((text) => text.includes("Olive Stone"))).toBe(true);
+    expect(told.some((text) => !text.includes("Olive Stone"))).toBe(true);
+  }, 30_000);
+
   it("tells only what was picked, and nothing while it is paused", async () => {
     const { id } = await addWebhook({ events: ["ENTRY_DELETED"] });
     const span = {

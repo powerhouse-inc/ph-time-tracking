@@ -18,7 +18,7 @@ What people can ask: "how long did we work on the web shop this week?", "what di
 **Those of whoever asks, and never more than its owner's.** An admin who asks their own bot hears about everybody and can correct everybody's time. An employee who asks the same bot hears only about their own, and can only change that. Somebody who may only look at the space changes nothing.
 
 - In a channel an answer is read by everybody there. So the bot only tells what all of them may see, and, for a question about their own time, what whoever asks may see. For the time of the whole team ask in a chat of its own.
-- A change is always a card first. It happens when somebody says yes who may make that change themselves.
+- A change is always a card first. Whoever asked needs the right to it already, and it happens when somebody says yes who has that right, too.
 - The time says who did it: the app's webhooks name the person who asked, and the bot.
 
 "Me" and "my" need a Power Chat that says who asks (`ctx.asker`). Before that the bot goes by the name it knows from the chat, and tells somebody's own time only where all who read may see it.

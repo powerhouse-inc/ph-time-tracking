@@ -6,15 +6,14 @@ export interface Access {
   mayWrite: MayOpen;
 }
 
-let access: Access | undefined;
+const access = Promise.withResolvers<Access>();
 
 /** The subgraph hands this over: only it is told who may do what. */
-export function decideAccessBy(given: Access): void {
-  access = given;
-}
+export const decideAccessBy = (given: Access): void => access.resolve(given);
 
-/** Nobody may, as long as nobody can say. */
-export const mayOpen: MayOpen = async (driveId, address) =>
-  access !== undefined && (await access.mayOpen(driveId, address));
-export const mayWrite: MayOpen = async (driveId, address) =>
-  access !== undefined && (await access.mayWrite(driveId, address));
+// Processors start before subgraphs. Until it is known who may what, what is
+// due waits: a "no" would throw away everything a restart left.
+export const mayOpen: MayOpen = async (...of) =>
+  (await access.promise).mayOpen(...of);
+export const mayWrite: MayOpen = async (...of) =>
+  (await access.promise).mayWrite(...of);

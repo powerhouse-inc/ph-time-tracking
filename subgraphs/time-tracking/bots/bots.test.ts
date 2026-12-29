@@ -128,7 +128,7 @@ describe("looking", () => {
     const by = async (by: string) =>
       (await look("time_report", { by }, chat(OLIVE))).told;
     expect(await by("project")).toMatchObject({
-      whose: expect.stringContaining("2 of 3") as string,
+      whose: expect.stringContaining("everybody") as string,
       total: { time: "3:30:00", billable: "3:00:00", worth: "€300.00" },
       groups: [{ name: "Website" }, { name: "Inside" }],
     });

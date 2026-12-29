@@ -14,6 +14,11 @@ export const MemberNotFoundError = ph.error("MemberNotFoundError", {
   description: "No member with this id exists.",
 });
 
+export const LastAdminError = ph.error("LastAdminError", {
+  code: "LAST_ADMIN",
+  description: "The change would leave the space without an admin.",
+});
+
 export const DuplicateClientError = ph.error("DuplicateClientError", {
   code: "DUPLICATE_CLIENT",
   description: "A client with this id already exists.",

@@ -40,8 +40,3 @@ export function rightsIn(
     controls: role === "ADMIN",
   };
 }
-
-export function isLastAdmin(workspace: WorkspaceState, id: string): boolean {
-  const [admin, ...others] = admins(workspace);
-  return admin?.id === id && others.length === 0;
-}

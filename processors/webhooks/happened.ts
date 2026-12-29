@@ -30,9 +30,11 @@ export type Happened =
 export function together(before: Happened, next: Happened): Happened {
   if (before.kind === "ENTRY" && next.kind === "ENTRY")
     return { ...before, steps: [...before.steps, ...next.steps] };
-  // Whoever is added gets a status and a role at once: that is part of it.
-  return before.kind === "SETUP" && before.did.startsWith("added")
-    ? { ...next, ...before }
+  // Something new that gets its right name at once is only something new.
+  return before.kind === "SETUP" &&
+    next.kind === "SETUP" &&
+    before.did.startsWith("added")
+    ? { ...next, did: before.did }
     : next;
 }
 
@@ -50,8 +52,9 @@ export function setupChange(
   workspace: WorkspaceState,
 ): { about: string; happened: Happened } | null {
   const given = input as SetupInput;
-  const said = (did: string, name = "", about = given.id ?? type) => ({
-    about,
+  /** Changes of one kind to one thing are one piece of news. */
+  const said = (did: string, name: string, kind = "") => ({
+    about: `${given.id ?? type}${kind}`,
     happened: { kind: "SETUP" as const, did, name },
   });
   const [, verb, what] =
@@ -74,11 +77,13 @@ export function setupChange(
       return said(
         what === "MEMBER" ? "removed from the team:" : `archived${noun}`,
         name,
+        ".status",
       );
     if (given.status === "ACTIVE")
       return said(
         what === "MEMBER" ? "brought back to the team:" : `brought back${noun}`,
         name,
+        ".status",
       );
     return said(`changed${noun}`, name);
   }
@@ -86,7 +91,11 @@ export function setupChange(
     case "SET_MEMBER_ROLE": {
       const member = workspace.members.find((one) => one.id === given.id);
       return member && given.role
-        ? said(`gave the role ${ROLE_NAMES[given.role]} to`, member.name)
+        ? said(
+            `gave the role ${ROLE_NAMES[given.role]} to`,
+            member.name,
+            ".role",
+          )
         : null;
     }
     case "SET_WORKSPACE_NAME":

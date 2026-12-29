@@ -122,6 +122,11 @@ async function whoseIn(args: Values, ctx: BotContext): Promise<Whose> {
   if (!person.isActive)
     throw new Refusal(`${person.name} isn’t in the team any more.`);
   requireOpen(look, ctx, person);
+  const place = { driveId: ctx.driveId, workspace: look.workspace };
+  if (ctx.asker && !(await mayChange(ctx.asker, person.address, place)))
+    throw new Refusal(
+      `Whoever asked may not change the time of ${person.name}. People change their own time, and admins everybody’s.`,
+    );
   const sheets = look.sheets.filter((one) =>
     sameAddress(one.ownerAddress, person.address),
   );
@@ -453,8 +458,10 @@ const changeEntry = change({
     const { person, zone } = whose;
     const row = entryIn(args, whose);
     const { variables, lines } = detailsIn(args, whose, row);
-    const span = spanIn(args, zone, ctx.now, row);
     const was = { start: Date.parse(row.start), end: Date.parse(row.end) };
+    const span = Object.keys(WHEN).some((name) => textIn(args, name))
+      ? spanIn(args, zone, ctx.now, row)
+      : was;
     for (const [key, label] of [
       ["start", "From"],
       ["end", "To"],

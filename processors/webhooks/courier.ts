@@ -124,12 +124,6 @@ export class Courier {
     return this.looking;
   }
 
-  /** Until nothing is on its way any more. */
-  async settled(): Promise<void> {
-    await this.looking;
-    await Promise.all(this.sending.values());
-  }
-
   private async tidy(): Promise<void> {
     const now = this.host.now();
     if (now - this.tidiedAt < HOUR_MS) return;
@@ -195,9 +189,14 @@ export class Courier {
           listeners.push(webhook);
       }
 
+    const messages = listeners.map((webhook) => ({
+      webhook,
+      delivery: this.deliveryOf(webhook, { is: "news", news: news! }),
+    }));
+
     await db.transaction().execute(async (trx) => {
-      if (!(await takeNews(trx, row)) || !news) return;
-      for (const webhook of listeners) {
+      if (!(await takeNews(trx, row))) return;
+      for (const { webhook, delivery } of messages) {
         const current = await trx
           .selectFrom("webhooks")
           .select("left_out")
@@ -214,11 +213,7 @@ export class Courier {
             })
             .where("id", "=", webhook.id)
             .execute();
-        else
-          await addDelivery(
-            trx,
-            this.deliveryOf(webhook, { is: "news", news }),
-          );
+        else await addDelivery(trx, delivery);
       }
     });
   }
@@ -309,7 +304,12 @@ export class Courier {
   private async tryOnce(row: DeliveryRow): Promise<void> {
     const { db, now } = this.host;
     const claimed = await claimDelivery(db, row, now() + CLAIM_MS);
-    if (!claimed) return;
+    if (claimed) await this.finish(claimed);
+  }
+
+  /** Sends what this server has claimed, and notes how it went. */
+  private async finish(claimed: DeliveryRow): Promise<void> {
+    const { db, now } = this.host;
     const outcome = await this.outcomeOf(claimed);
     if (outcome.is === "sent") {
       const { status } = outcome;
@@ -361,18 +361,25 @@ export class Courier {
     );
   }
 
-  /** Sends a test at once, and says how it went. */
-  /** `by` is the address of whoever asks for it. */
+  /**
+   * Sends a test at once, and says how it went. `by` is the address of whoever
+   * asks for it.
+   */
   async test(webhook: WebhookRow, by: string, space: WorkspaceState) {
-    const { db } = this.host;
-    const row = this.deliveryOf(webhook, {
-      is: "test",
-      by: nameOf(by, space),
-      at: new Date(this.host.now()).toISOString(),
-      space: { id: webhook.drive_id, name: space.name },
-    });
+    const { db, now } = this.host;
+    const row: DeliveryRow = {
+      ...this.deliveryOf(webhook, {
+        is: "test",
+        by: nameOf(by, space),
+        at: new Date(now()).toISOString(),
+        space: { id: webhook.drive_id, name: space.name },
+      }),
+      // Claimed from the start, or a look at what is due could take it first.
+      tries: 1,
+      next_at: new Date(now() + CLAIM_MS),
+    };
     await addDelivery(db, row);
-    await this.tryOnce(row);
+    await this.finish(row);
     return db
       .selectFrom("deliveries")
       .selectAll()

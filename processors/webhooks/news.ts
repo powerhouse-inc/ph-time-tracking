@@ -5,7 +5,7 @@ import type {
 } from "../../document-models/timesheet/index.js";
 import type { WorkspaceState } from "../../document-models/timetracking-workspace/index.js";
 import { sameAddress } from "../../editors/time-tracking/lib/address.js";
-import { secondsOf } from "../../editors/time-tracking/lib/time.js";
+import { isZone, secondsOf } from "../../editors/time-tracking/lib/time.js";
 import type { Doer } from "./doer.js";
 import type { Happened, KnownEntry } from "./happened.js";
 import type { WebhookEvent } from "./schema.js";
@@ -52,14 +52,16 @@ export interface SetupNews extends Told {
 export type News = EntryNews | SetupNews;
 
 const EMAIL = /\S@\S+\.\S/;
+/** A name that is an e-mail address stays here. */
+const shown = (name: string) => (EMAIL.test(name) ? "Someone" : name);
 
-/** A name that is an e-mail address stays here, and so does the address of a wallet. */
+/** What somebody is called; the address of a wallet stays here. */
 export function nameOf(
   address: string | null | undefined,
   space: WorkspaceState,
 ) {
   const name = space.members.find((m) => sameAddress(m.address, address))?.name;
-  return name && !EMAIL.test(name) ? name : "Someone";
+  return name ? shown(name) : "Someone";
 }
 
 const isSame = (a: KnownEntry, b: KnownEntry) =>
@@ -150,7 +152,7 @@ export function newsOf(what: {
   };
   if (happened.kind === "SETUP") {
     const { did, name } = happened;
-    return { ...told, event: "SETUP_CHANGED", did, name };
+    return { ...told, event: "SETUP_CHANGED", did, name: shown(name) };
   }
   const outcome = sheet && outcomeOf(happened, sheet);
   if (!outcome) return undefined;
@@ -166,6 +168,6 @@ export function newsOf(what: {
     entry: workOf(entry, space),
     before: event === "ENTRY_CHANGED" && before ? workOf(before, space) : null,
     isDiscarded: event === "TIMER_STOPPED" && isDiscarded,
-    timeZone: sheet.timeZone ?? "UTC",
+    timeZone: isZone(sheet.timeZone) ? sheet.timeZone : "UTC",
   };
 }

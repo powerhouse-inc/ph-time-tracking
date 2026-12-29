@@ -3,7 +3,7 @@ import type {
   WorkspaceState,
 } from "document-models/timetracking-workspace";
 import { expect, it } from "vitest";
-import { isLastAdmin, rightsIn } from "./roles.js";
+import { rightsIn } from "./roles.js";
 
 const member = (id: string, more: Partial<Member>): Member => ({
   id,
@@ -53,15 +53,4 @@ it("a space without an admin can be run by anyone who may change it", () => {
     manages: true,
     controls: true,
   });
-});
-
-it("knows its last admin", () => {
-  const two = team(
-    member("a", { role: "ADMIN" }),
-    member("b", { role: "ADMIN" }),
-  );
-  expect(isLastAdmin(two, "a")).toBe(false);
-  const one = team(member("a", { role: "ADMIN" }), member("c", {}));
-  expect(isLastAdmin(one, "a")).toBe(true);
-  expect(isLastAdmin(one, "c")).toBe(false);
 });

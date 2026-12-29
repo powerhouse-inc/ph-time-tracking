@@ -77,3 +77,14 @@ export function addDays(day: Date, by: number): Date {
   moved.setDate(moved.getDate() + by);
   return moved;
 }
+
+/** Whether this computer knows a time zone by that name. */
+export function isZone(name: string | null | undefined): name is string {
+  if (!name) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
