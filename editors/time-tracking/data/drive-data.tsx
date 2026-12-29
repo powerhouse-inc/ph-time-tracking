@@ -7,6 +7,7 @@ import {
   useSwitchboards,
   useUser,
 } from "@powerhousedao/reactor-browser";
+import type { DocumentDriveDocument } from "@powerhousedao/shared/document-drive";
 import type { Action, PHDocument } from "document-model";
 import {
   createContext,
@@ -261,6 +262,19 @@ export function useDriveReading() {
       !!snapshot?.nodes?.some((node) => node.documentType === documentType),
     readAgain: () => server?.live.refresh() ?? Promise.resolve(),
   };
+}
+
+/** The drive on its server, with the picture Connect shows for it; undefined until it is read. */
+export function useServerDrive() {
+  const { backend } = useDrive();
+  const server = backend.kind === "server" ? backend : undefined;
+  const drive = useSyncExternalStore(
+    server ? server.live.subscribe : noSubscribe,
+    server ? server.live.getSnapshot : nothing,
+  )?.drive;
+  if (!drive) return undefined;
+  const { icon } = (drive as DocumentDriveDocument).state.global;
+  return { id: drive.header.id, icon };
 }
 
 /** Whether the person may change the drive; true until its server says otherwise. */

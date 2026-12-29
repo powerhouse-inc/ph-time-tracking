@@ -10,8 +10,13 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import { useDriveDocuments, useDriveWritable } from "../data/drive-data.js";
-import { setTimeZone, timeLog, type TimeLog } from "./api.js";
+import {
+  useDriveDocuments,
+  useDriveWritable,
+  useServerDrive,
+} from "../data/drive-data.js";
+import { APP_ICON, isIconDue } from "./app-icon.js";
+import { setIcon, setTimeZone, timeLog, type TimeLog } from "./api.js";
 import { sameAddress, shortAddress } from "./address.js";
 import {
   readSheets,
@@ -131,6 +136,17 @@ export function useTimeZoneNoted() {
     const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (here && here !== noted) setTimeZone(id, here).catch(() => undefined);
   }, [id, noted, writable]);
+}
+
+/** Gives the space's tile in Connect the app's sign, once an admin opens it. */
+export function useAppIcon() {
+  const { rights, writable } = useSpace();
+  const drive = useServerDrive();
+  const id = drive?.id;
+  const isDue = !!drive && writable && rights.controls && isIconDue(drive.icon);
+  useEffect(() => {
+    if (id && isDue) setIcon(id, APP_ICON).catch(() => undefined);
+  }, [id, isDue]);
 }
 
 /** The sheets this person may read: everybody's, or only their own. */

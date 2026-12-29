@@ -7,6 +7,7 @@ import { ChangeRefused } from "../lib/api.js";
 import { usePageMark } from "../lib/page-mark.js";
 import {
   SpaceProvider,
+  useAppIcon,
   useMaybeWorkspace,
   useRights,
   useTimeZoneNoted,
@@ -75,6 +76,7 @@ function Unread() {
 /** The app's frame: the menu, the timer, and the open page. */
 function Frame() {
   useTimeZoneNoted();
+  useAppIcon();
   const path = usePathname();
   // Belongs to the page it was opened on: going back closes it, too.
   const [menuOn, setMenuOn] = useState<string>();

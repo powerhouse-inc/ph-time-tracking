@@ -1,4 +1,5 @@
 /** Every change the app makes, as actions on the drive's documents. */
+import { setDriveIcon } from "@powerhousedao/shared/document-drive";
 import type { Action } from "document-model";
 import { Timesheet, type TimeEntry } from "document-models/timesheet";
 import {
@@ -82,6 +83,10 @@ export const setTimeZone = (sheetId: string, timeZone: string) =>
   inTurn(() =>
     connection().write(sheetId, [Timesheet.actions.setTimeZone({ timeZone })]),
   );
+
+/** Gives the drive the picture Connect shows for it. */
+export const setIcon = (driveId: string, icon: string) =>
+  inTurn(() => connection().write(driveId, [setDriveIcon({ icon })]));
 
 /* ---- a person's hours ---- */
 
