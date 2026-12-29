@@ -20,7 +20,13 @@ type Piece =
   | string
   | { strong: string }
   | { link: string; url: string | null }
-  | { mark: string; color?: string };
+  | Mark;
+/** A name with its colour; Power Chat draws it as a pill, with this icon. */
+type Mark = {
+  mark: string;
+  color?: string;
+  icon?: "STARTED" | "COMPLETED" | "CANCELED";
+};
 
 const word = (text: string) => oneLine(text, MAX_WORD);
 const strong = (text: string): Piece => ({ strong: word(text) });
@@ -46,15 +52,20 @@ function whenOf({ start, end }: Work, timeZone: string): string {
   return `${named}, ${end ? `${from}–${clock.format(new Date(end))}` : from}`;
 }
 
-const projectOf = ({ project }: Work) => word(project?.name ?? "No project");
+const projectOf = ({ project }: Work): Mark => ({
+  mark: word(project?.name ?? "No project"),
+  ...(/^#[0-9a-f]{6}$/i.test(project?.color ?? "") && {
+    color: project?.color,
+  }),
+});
 const tagsOf = ({ tags }: Work) => word(tags.join(", ")) || "none";
 
 /** What is different, part by part. */
 function changesIn({ before, entry, timeZone }: EntryNews): Piece[][] {
   if (!before) return [];
-  const parts: [name: string, of: (work: Work) => string][] = [
+  const parts: [name: string, of: (work: Work) => string, mark?: Mark][] = [
     ["description", titleOf],
-    ["project", projectOf],
+    ["project", (work) => projectOf(work).mark, projectOf(entry)],
     ["time", ({ seconds }) => formatDuration(seconds ?? 0)],
     ["when", (work) => whenOf(work, timeZone)],
     ["tags", tagsOf],
@@ -66,7 +77,10 @@ function changesIn({ before, entry, timeZone }: EntryNews): Piece[][] {
     changed
       // Another end is another length already.
       .filter(([name]) => !(name === "when" && isLonger))
-      .map(([name, of]) => [`${name} ${of(before)} → `, { strong: of(entry) }])
+      .map(([name, of, mark]) => [
+        `${name} ${of(before)} → `,
+        mark ?? { strong: of(entry) },
+      ])
   );
 }
 
@@ -115,59 +129,84 @@ const render = (line: Piece[], to: Dialect) =>
     })
     .join("");
 
-/** The rest of what the time is, by name. */
-function factsOf(news: News): { name: string; value: Piece[] }[] {
-  const through = news.actor.through
-    ? [{ name: "Through", value: [oneLine(news.actor.through, MAX_TEXT)] }]
-    : [];
-  if (news.event === "SETUP_CHANGED") return through;
-  const { project, client, tags, billable } = news.entry;
+const RUNNING: Mark = { mark: "Running", icon: "STARTED", color: "#e8b04b" };
+const kept = (mark: string): Mark => ({
+  ...{ mark, icon: "COMPLETED", color: "#55cd83" },
+});
+const gone = (mark: string): Mark => ({
+  ...{ mark, icon: "CANCELED", color: "#ff8b98" },
+});
+
+/** What became of the time. */
+const statusOf = ({ event, isDiscarded }: EntryNews): Mark =>
+  ({
+    TIMER_STARTED: RUNNING,
+    TIMER_STOPPED: isDiscarded ? gone("Discarded") : kept("Tracked"),
+    ENTRY_ADDED: kept("Added"),
+    ENTRY_CHANGED: { mark: "Changed", color: "#6ea8fe" },
+    ENTRY_DELETED: gone("Deleted"),
+  })[event];
+
+const isThere = <T>(one: T | false | null | "" | undefined): one is T => !!one;
+
+/** Two lines: what happened, and the rest of what the time is. */
+function chatMessage(news: News, to: Dialect, url: string | null): string {
+  const { through } = news.actor;
+  const rest: (string | false | null)[] =
+    news.event === "SETUP_CHANGED"
+      ? []
+      : [
+          news.entry.project?.name ?? null,
+          news.entry.client,
+          whenOf(news.entry, news.timeZone),
+          news.entry.tags.join(", "),
+          news.entry.billable && "Billable",
+        ];
+  const said = [...rest, through && `through ${through}`]
+    .filter(isThere)
+    .map((one) => to.words(oneLine(one, MAX_TEXT)))
+    .join(" · ");
+  const first = render(sentence(news, url), to);
+  return said ? `${first}\n${said}` : first;
+}
+
+interface Fact {
+  name: string;
+  value: Piece[];
+}
+
+function factsOf(news: EntryNews): (Fact | false | null)[] {
+  const { project, client, tags, billable, seconds } = news.entry;
   return [
-    ...(project
-      ? [
-          {
-            name: "Project",
-            value: [
-              {
-                mark: word(project.name),
-                ...(/^#[0-9a-f]{6}$/i.test(project.color) && {
-                  color: project.color,
-                }),
-              },
-            ],
-          },
-        ]
-      : []),
-    ...(client ? [{ name: "Client", value: [word(client)] }] : []),
+    { name: "Status", value: [statusOf(news)] },
+    project && { name: "Project", value: [projectOf(news.entry)] },
+    client !== null && { name: "Client", value: [word(client)] },
     { name: "Time", value: [whenOf(news.entry, news.timeZone)] },
-    ...(tags.length > 0 ? [{ name: "Tags", value: [tagsOf(news.entry)] }] : []),
-    ...(billable ? [{ name: "Billable", value: ["Yes"] }] : []),
-    ...through,
+    seconds !== null && {
+      name: "Worked",
+      value: [strong(formatDuration(seconds))],
+    },
+    tags.length > 0 && {
+      name: "Tags",
+      value: tags.map((tag) => ({ mark: word(tag) })),
+    },
+    billable && { name: "Billable", value: ["Yes"] },
   ];
 }
 
-function chatMessage(news: News, to: Dialect, url: string | null) {
-  const facts = factsOf(news).map(({ name, value }) =>
-    name === "Billable"
-      ? "Billable"
-      : name === "Through"
-        ? `through ${render(value, to)}`
-        : render(value, { ...to, strong: to.words }),
-  );
-  const first = render(sentence(news, url), to);
-  return facts.length > 0 ? `${first}\n${facts.join(" · ")}` : first;
-}
-
-/** The same as a card, which Power Chat draws. */
+/** The same as a card, which Power Chat draws in the looks of this app. */
 function cardOf(news: News, url: string | null) {
-  const line = sentence(news, url).map((piece) =>
-    typeof piece === "object" && "link" in piece && !piece.url
-      ? { strong: piece.link }
-      : piece,
-  );
+  const { through } = news.actor;
   return {
-    line,
-    facts: factsOf(news),
+    line: sentence(news, url).map((piece) =>
+      typeof piece === "object" && "link" in piece && !piece.url
+        ? { strong: piece.link }
+        : piece,
+    ),
+    facts: [
+      ...(news.event === "SETUP_CHANGED" ? [] : factsOf(news)),
+      through && { name: "Through", value: [oneLine(through, MAX_TEXT)] },
+    ].filter(isThere),
     quotes: [],
     ...(url && { open: { name: "Open Time Tracking", url } }),
   };
