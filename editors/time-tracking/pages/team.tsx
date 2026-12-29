@@ -67,7 +67,7 @@ export default function TeamPage() {
                     className={isArchived ? "opacity-60" : ""}
                   >
                     <td className="py-1.5!">
-                      <span className="flex min-w-44 items-center gap-2">
+                      <span className="flex min-w-44 items-center gap-1">
                         <Avatar
                           name={member.name}
                           address={member.address ?? null}
@@ -83,7 +83,10 @@ export default function TeamPage() {
                             }
                           />
                         ) : (
-                          <span className="font-medium">{member.name}</span>
+                          // As far in as the names in a field.
+                          <span className="px-2.25 font-medium">
+                            {member.name}
+                          </span>
                         )}
                         {sameAddress(member.address, me?.address) && (
                           <span className="text-xs text-tt-muted">You</span>
