@@ -22,9 +22,11 @@ import {
   minutesToY,
   yToMinutes,
 } from "../../lib/calendar/time.js";
+import { changed, isEmpty } from "../../lib/changed.js";
 import { NEUTRAL } from "../../lib/colors.js";
-import { useWorkspace } from "../../lib/space.js";
+import { useProjectOf } from "../../lib/space.js";
 import {
+  dayOf,
   formatDuration,
   formatTimeOfDay,
   localDayKey,
@@ -60,27 +62,30 @@ export function TimeGrid({
   onOpen: (entry: TimeEntry) => void;
   /** Undefined for someone who may only look. */
   onAdd?: (span: Span) => void;
-  onChange?: (id: string, span: Span) => Promise<unknown>;
+  onChange?: (id: string, span: Partial<Span>) => Promise<unknown>;
 }) {
-  const { projects } = useWorkspace();
+  const projectOf = useProjectOf();
   const scroller = useRef<HTMLDivElement>(null);
   const columns = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag>();
+  // Of the last press: Safari calls the click after a tap a mouse's.
+  const pointer = useRef("");
   const stop = useRef<() => void>(undefined);
   useEffect(() => () => stop.current?.(), []);
 
-  const earliest = Math.min(
-    DEFAULT_WORK_START * 60,
-    ...days.flatMap((day) => layoutDay(entries, day).map((b) => b.from)),
+  const [opening] = useState(() =>
+    Math.min(
+      DEFAULT_WORK_START * 60,
+      ...days.flatMap((day) => layoutDay(entries, day).map((b) => b.from)),
+    ),
   );
-  const opening = useRef(earliest);
   useLayoutEffect(() => {
     if (scroller.current)
       scroller.current.scrollTop = Math.max(
         0,
-        minutesToY(opening.current) - HOUR_HEIGHT / 2,
+        minutesToY(opening) - HOUR_HEIGHT / 2,
       );
-  }, []);
+  }, [opening]);
 
   /** The day and minute under the pointer. */
   const pointAt = (event: { clientX: number; clientY: number }) => {
@@ -93,6 +98,17 @@ export function TimeGrid({
       y: event.clientY - box.top,
     };
   };
+
+  /** The span between two points of a day. */
+  const spanOn = (day: Date, a: number, b: number): Span => ({
+    start: atMinutes(day, Math.min(a, b)).toISOString(),
+    end: atMinutes(day, Math.max(a, b)).toISOString(),
+  });
+  /** Where a new entry begins that is made at a height; an hour fits after it. */
+  const beginAt = (y: number) =>
+    Math.min(yToMinutes(y - HOUR_HEIGHT / 8), DAY_MINUTES - 60);
+  const addHour = (day: Date, y: number) =>
+    onAdd?.(spanOn(day, beginAt(y), beginAt(y) + 60));
 
   /** Follows the pointer until it is let go; a finger scrolls instead, so only a mouse or pen drags. */
   const follow = (
@@ -116,7 +132,7 @@ export function TimeGrid({
     const end = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", end);
+      window.removeEventListener("pointercancel", cancel);
       window.removeEventListener("keydown", escape);
       stop.current = undefined;
     };
@@ -128,38 +144,32 @@ export function TimeGrid({
         setDrag(undefined),
       );
     };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+    const cancel = () => {
       end();
       setDrag(undefined);
     };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") cancel();
+    };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", end);
+    window.addEventListener("pointercancel", cancel);
     window.addEventListener("keydown", escape);
     stop.current = end;
   };
 
   const startNew = (event: ReactPointerEvent) => {
-    if (!onAdd || event.button !== 0) return;
+    // A finger scrolls; its tap comes as a click.
+    if (!onAdd || event.button !== 0 || event.pointerType === "touch") return;
     const from = pointAt(event);
     const day = days[from.column]!;
-    const spanBetween = (a: number, b: number) => ({
-      start: atMinutes(day, Math.min(a, b)).toISOString(),
-      end: atMinutes(day, Math.max(a, b)).toISOString(),
-    });
-    const first = Math.min(
-      yToMinutes(from.y - HOUR_HEIGHT / 8),
-      DAY_MINUTES - 60,
-    );
-    const click = () => onAdd(spanBetween(first, first + 60));
-    if (event.pointerType === "touch") return;
+    const first = beginAt(from.y);
     event.preventDefault();
     follow(event, {
-      click,
+      click: () => addHour(day, from.y),
       at: (moved) => {
         const to = yToMinutes(pointAt(moved).y);
-        const span = spanBetween(first, to === first ? first + 15 : to);
+        const span = spanOn(day, first, to === first ? first + 15 : to);
         return {
           kind: "new",
           entry: {
@@ -210,10 +220,10 @@ export function TimeGrid({
           },
         };
       },
-      drop: ({ id, start, end }) =>
-        start === entry.start && end === entry.end
-          ? undefined
-          : onChange(id, { start, end }),
+      drop: ({ id, start, end }) => {
+        const patch = changed<Span>(entry, { start, end });
+        return isEmpty(patch) ? undefined : onChange(id, patch);
+      },
     });
   };
 
@@ -236,9 +246,7 @@ export function TimeGrid({
         <div className="grid" style={template}>
           {days.map((day) => {
             const total = totalSeconds(
-              entries.filter(
-                (e) => localDayKey(new Date(e.start)) === localDayKey(day),
-              ),
+              entries.filter((e) => dayOf(e) === localDayKey(day)),
             );
             return (
               <div
@@ -283,21 +291,14 @@ export function TimeGrid({
           ref={columns}
           className="relative grid"
           style={{ ...template, height: 24 * HOUR_HEIGHT }}
+          onPointerDownCapture={(event) => {
+            pointer.current = event.pointerType;
+          }}
           onPointerDown={startNew}
           onClick={(event) => {
-            // A tap: the pointer handlers above leave a finger to scrolling.
-            const touch =
-              (event.nativeEvent as PointerEvent).pointerType === "touch";
-            if (!touch || !onAdd) return;
+            if (pointer.current !== "touch") return;
             const { column, y } = pointAt(event);
-            const from = Math.min(
-              yToMinutes(y - HOUR_HEIGHT / 8),
-              DAY_MINUTES - 60,
-            );
-            onAdd({
-              start: atMinutes(days[column]!, from).toISOString(),
-              end: atMinutes(days[column]!, from + 60).toISOString(),
-            });
+            addHour(days[column]!, y);
           }}
         >
           {days.map((day) => (
@@ -308,18 +309,27 @@ export function TimeGrid({
               }`}
               style={{ backgroundSize: `100% ${HOUR_HEIGHT}px` }}
             >
-              {layoutDay(shown, day).map((block) => (
-                <EntryBlock
-                  key={block.entry.id}
-                  block={block}
-                  project={projects.find((p) => p.id === block.entry.projectId)}
-                  running={block.entry.id === runningId}
-                  dragging={block.entry.id === drag?.entry.id}
-                  movable={!!onChange && block.entry.id !== runningId}
-                  onOpen={() => onOpen(block.entry)}
-                  onGrip={(event, grip) => startMove(event, block.entry, grip)}
-                />
-              ))}
+              {layoutDay(shown, day).map((block) => {
+                const movable = !!onChange && block.entry.id !== runningId;
+                return (
+                  <EntryBlock
+                    key={block.entry.id}
+                    block={block}
+                    project={projectOf(block.entry)}
+                    running={block.entry.id === runningId}
+                    dragging={block.entry.id === drag?.entry.id}
+                    movable={movable}
+                    onClick={(byKey) => {
+                      // The grid tells a mouse's click from a drag.
+                      if (!movable || byKey || pointer.current === "touch")
+                        onOpen(block.entry);
+                    }}
+                    onGrip={(event, grip) =>
+                      startMove(event, block.entry, grip)
+                    }
+                  />
+                );
+              })}
               {isToday(day) && (
                 <div
                   className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-tt-bad"
@@ -342,7 +352,7 @@ function EntryBlock({
   running,
   dragging,
   movable,
-  onOpen,
+  onClick,
   onGrip,
 }: {
   block: Block<TimeEntry>;
@@ -350,7 +360,7 @@ function EntryBlock({
   running: boolean;
   dragging: boolean;
   movable: boolean;
-  onOpen: () => void;
+  onClick: (byKey: boolean) => void;
   onGrip: (event: ReactPointerEvent, grip: Grip) => void;
 }) {
   const { entry, from, to, lane, lanes } = block;
@@ -381,9 +391,7 @@ function EntryBlock({
         onPointerDown={(event) => onGrip(event, "move")}
         onClick={(event) => {
           event.stopPropagation();
-          // A mouse's click is told from a drag by the grid; a key's and a finger's end up here.
-          const by = (event.nativeEvent as PointerEvent).pointerType;
-          if (!movable || event.detail === 0 || by === "touch") onOpen();
+          onClick(event.detail === 0);
         }}
       >
         <span className="block truncate font-semibold">

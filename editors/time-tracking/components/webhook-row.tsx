@@ -8,7 +8,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { dayName, formatTimeOfDay, localDayKey } from "../lib/time.js";
+import { dayName, formatTimeOfDay, dayOf } from "../lib/time.js";
 import { toast } from "../lib/toast.js";
 import { useBusy } from "../lib/use-busy.js";
 import {
@@ -21,7 +21,7 @@ import { Confirm } from "./modal.js";
 import { MenuItem, Popover } from "./popover.js";
 
 const when = (iso: string) =>
-  `${dayName(localDayKey(new Date(iso)))}, ${formatTimeOfDay(iso)}`;
+  `${dayName(dayOf({ start: iso }))}, ${formatTimeOfDay(iso)}`;
 
 /** How it is doing, and in which colour that is said. */
 function stateOf(webhook: Webhook): [text: string, color: string] {
@@ -69,7 +69,7 @@ export function WebhookRow({
     });
 
   return (
-    <li className="border-b border-tt-line px-4 py-3 last:border-b-0">
+    <li className="border-b border-tt-line px-4 py-3 last:border-b-0!">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1 basis-56!">
           <div className="truncate font-semibold">{name}</div>

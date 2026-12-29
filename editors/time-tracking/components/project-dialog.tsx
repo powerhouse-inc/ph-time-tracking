@@ -2,6 +2,7 @@ import { Check } from "lucide-react";
 import type { Project } from "document-models/timetracking-workspace";
 import { useState, type SubmitEvent } from "react";
 import { workspaceApi, type ProjectValues } from "../lib/api.js";
+import { changed, isEmpty } from "../lib/changed.js";
 import { nextColor, PROJECT_COLORS } from "../lib/colors.js";
 import { useWorkspace } from "../lib/space.js";
 import { useBusy } from "../lib/use-busy.js";
@@ -15,6 +16,7 @@ export function ProjectDialog({
   project,
   onClose,
 }: {
+  /** As it is when the dialog opens. */
   project?: Project;
   onClose: () => void;
 }) {
@@ -51,9 +53,12 @@ export function ProjectDialog({
       estimatedHours: estimatedHours ?? null,
     };
     run(async () => {
-      await (project
-        ? workspaceApi.updateProject(id, project.id, next)
-        : workspaceApi.addProject(id, next));
+      if (!project) await workspaceApi.addProject(id, next);
+      else {
+        const patch = changed(project, next);
+        if (!isEmpty(patch))
+          await workspaceApi.updateProject(id, project.id, patch);
+      }
       onClose();
     });
   };

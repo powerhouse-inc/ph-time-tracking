@@ -65,8 +65,6 @@ const rows = rowsOf(
     {
       id: "s1",
       ownerAddress: "0xaaaa",
-      timeZone: null,
-      running: null,
       entries: [
         entry("1", 8, 2),
         entry("2", 9, 1, { billable: false, tags: ["call"] }),
@@ -75,8 +73,6 @@ const rows = rowsOf(
     {
       id: "s2",
       ownerAddress: "0x1234567890abcdef",
-      timeZone: null,
-      running: null,
       entries: [entry("3", 15, 3, { projectId: null })],
     },
   ],
@@ -182,8 +178,6 @@ describe("rounding", () => {
         {
           id: "s",
           ownerAddress: "0xaaaa",
-          timeZone: null,
-          running: null,
           entries: [
             entry("a", 8, 1, {
               end: new Date(2026, 5, 8, 10, 8).toISOString(),

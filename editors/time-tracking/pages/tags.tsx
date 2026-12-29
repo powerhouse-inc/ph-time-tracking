@@ -9,13 +9,14 @@ import {
   SearchField,
 } from "../components/ui.js";
 import { sumOf, type Row } from "../lib/report.js";
-import { useLogOf, useRights, useRows } from "../lib/space.js";
+import { useLogOf, useMayChangeAll, useRights, useRows } from "../lib/space.js";
 import { formatDuration } from "../lib/time.js";
 
 export default function TagsPage() {
   const rows = useRows();
   const logOf = useLogOf();
-  const { manages, controls } = useRights();
+  const { manages } = useRights();
+  const editable = useMayChangeAll();
   const [words, setWords] = useState("");
   const [removing, setRemoving] = useState<string>();
   const tags = useMemo(() => {
@@ -24,18 +25,11 @@ export default function TagsPage() {
       .map(([name, own]) => ({ name, rows: own.map(({ row }) => row) }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [rows]);
-  // A tag is on people's entries: who sees those of others and can't change them, can't rename it.
-  const editable = controls || !manages;
 
   const retag = async (own: readonly Row[], from: string, to?: string) => {
-    for (const [sheetId, entries] of Map.groupBy(own, (row) => row.sheetId)) {
-      const { owner, person } = entries[0]!;
-      await logOf({ address: owner, name: person }, sheetId)?.retag(
-        entries,
-        from,
-        to,
-      );
-    }
+    const sheets = new Map(own.map((row) => [row.sheetId, row]));
+    for (const { sheetId, owner, person } of sheets.values())
+      await logOf({ address: owner, name: person }, sheetId)?.retag(from, to);
   };
   const doomed = tags.find((tag) => tag.name === removing);
 

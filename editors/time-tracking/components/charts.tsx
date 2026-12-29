@@ -100,7 +100,9 @@ export function Donut({
         .join(", ")}
       className="mx-auto w-full max-w-56"
     >
-      {groups.map(({ key, name, color, seconds: own }, index) => {
+      {/* Rounded, all of it may come to nothing. */}
+      {(seconds > 0 ? groups : []).map((group, index) => {
+        const { key, name, color, seconds: own } = group;
         const length = (own / seconds) * AROUND;
         const before = groups
           .slice(0, index)

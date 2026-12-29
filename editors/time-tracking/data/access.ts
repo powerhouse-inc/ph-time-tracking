@@ -41,39 +41,28 @@ export type Probe =
   | { kind: "allowed" }
   | { kind: "anonymous" }
   | { kind: "unauthorized" }
-  | { kind: "unreachable"; detail: string };
+  | { kind: "unreachable" };
 
 /** What reading the drive itself said: the same check every view will face. */
 export function probeVerdict(status: number, body: unknown): Probe {
   if (status === 401) return { kind: "anonymous" };
-  if (status < 200 || status >= 300)
-    return {
-      kind: "unreachable",
-      detail: `The server answered HTTP ${status}.`,
-    };
+  if (status < 200 || status >= 300) return { kind: "unreachable" };
   const json = (body ?? {}) as GraphQLBody & {
     data?: { document?: { document?: { id?: string } | null } | null };
   };
-  const first = json.errors?.[0];
-  if (first) {
-    const code = first.extensions?.code;
-    if (code === "UNAUTHENTICATED") return { kind: "anonymous" };
-    if (code === "FORBIDDEN") return { kind: "unauthorized" };
-    return { kind: "unreachable", detail: first.message ?? UNSAID };
-  }
-  return json.data?.document?.document?.id
+  const code = json.errors?.[0]?.extensions?.code;
+  if (code === "UNAUTHENTICATED") return { kind: "anonymous" };
+  if (code === "FORBIDDEN") return { kind: "unauthorized" };
+  return !json.errors?.length && json.data?.document?.document?.id
     ? { kind: "allowed" }
-    : {
-        kind: "unreachable",
-        detail: "The space was not found on this server.",
-      };
+    : { kind: "unreachable" };
 }
 
 export type Verdict =
   | { kind: "allowed" }
   | { kind: "anonymous" }
   | { kind: "unauthorized"; address: string }
-  | { kind: "unreachable"; detail: string };
+  | { kind: "unreachable" };
 
 /**
  * The gate's verdict. Signed out, any refusal means "sign in". Signed in, any

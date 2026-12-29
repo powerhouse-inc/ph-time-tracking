@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { useBackdrop } from "../lib/use-backdrop.js";
 
 /**
  * A dialog over the page. The browser keeps the keyboard inside it, closes it
@@ -14,6 +15,7 @@ export function Modal({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const backdrop = useBackdrop(onClose);
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
@@ -28,9 +30,7 @@ export function Modal({
         event.preventDefault();
         onClose();
       }}
-      onPointerDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+      {...backdrop}
     >
       <div className="p-5">
         <h2 className="mb-4 text-base font-bold text-tt-text">{title}</h2>

@@ -71,6 +71,20 @@ describe("the team's time", () => {
       ["cy", 2],
     ]);
   });
+  it("has whoever tracks right now, in the team or not", () => {
+    const running = {
+      id: "now",
+      description: "",
+      projectId: null,
+      start: now.toISOString(),
+      billable: false,
+      tags: [],
+    };
+    const guest = { ...sheet("eve"), running };
+    expect(
+      teamTime(workspace, [...sheets, guest], rows, week, now).at(-1),
+    ).toMatchObject({ address: "0xeve", running, member: undefined });
+  });
   it("counts today, the last time they worked, and what was planned", () => {
     expect(team[0]).toMatchObject({
       today: 7200,

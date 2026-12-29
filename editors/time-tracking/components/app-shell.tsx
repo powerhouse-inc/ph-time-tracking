@@ -1,16 +1,21 @@
 import { Menu } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useDriveProblem, useDriveWritable } from "../data/drive-data.js";
+import { TimetrackingWorkspace } from "document-models/timetracking-workspace";
+import { Notice } from "../data/access-gate.js";
+import { useDriveReading, useDriveWritable } from "../data/drive-data.js";
 import { ChangeRefused } from "../lib/api.js";
 import { usePageMark } from "../lib/page-mark.js";
 import {
+  SpaceProvider,
   useMaybeWorkspace,
   useRights,
   useTimeZoneNoted,
 } from "../lib/space.js";
 import { toast } from "../lib/toast.js";
+import { useBusy } from "../lib/use-busy.js";
 import { Link, usePathname } from "../nav.js";
-import { mayOpen, pageAt, TABS } from "../pages/index.js";
+import { PAGE_CONTENTS } from "../pages/index.js";
+import { mayOpen, pageAt, TABS, type Page } from "../pages/list.js";
 import { FirstRun } from "./first-run.js";
 import { PhoneMenu } from "./phone-menu.js";
 import { Sidebar } from "./sidebar.js";
@@ -30,18 +35,52 @@ function useRefusals() {
   }, []);
 }
 
-/** The app's frame: the menu, the timer, and the open page. */
+/** The space, or what there is to do before it can be shown. */
 export function AppShell() {
   useRefusals();
+  const workspace = useMaybeWorkspace();
+  const { failed, lists } = useDriveReading();
+  if (workspace)
+    return (
+      <SpaceProvider workspace={workspace}>
+        <Frame />
+      </SpaceProvider>
+    );
+  // One that is there but wasn't read must not be set up a second time.
+  const isThere = lists(TimetrackingWorkspace.documentModel.global.id);
+  return failed || isThere ? <Unread /> : <FirstRun />;
+}
+
+function Unread() {
+  const { readAgain } = useDriveReading();
+  const [busy, run] = useBusy();
+  return (
+    <Notice title="Your time didn’t load">
+      <p>
+        The server doesn’t answer. Nothing is lost: what was saved is on the
+        server.
+      </p>
+      <button
+        type="button"
+        className="tt-btn-primary"
+        disabled={busy}
+        onClick={() => run(readAgain)}
+      >
+        {busy ? "Loading…" : "Try again"}
+      </button>
+    </Notice>
+  );
+}
+
+/** The app's frame: the menu, the timer, and the open page. */
+function Frame() {
   useTimeZoneNoted();
   const path = usePathname();
   // Belongs to the page it was opened on: going back closes it, too.
   const [menuOn, setMenuOn] = useState<string>();
   const menuOpen = menuOn === path;
-  const isSetUp = !!useMaybeWorkspace();
-  usePageMark("data-time-tracking-full", isSetUp && !menuOpen);
-  usePageMark("data-time-tracking-menu", isSetUp && menuOpen);
-  if (!isSetUp) return <FirstRun />;
+  usePageMark("data-time-tracking-full", !menuOpen);
+  usePageMark("data-time-tracking-menu", menuOpen);
 
   return (
     <div className="relative flex h-full">
@@ -85,12 +124,12 @@ export function AppShell() {
 }
 
 function Banner() {
-  const problem = useDriveProblem();
+  const { failed } = useDriveReading();
   const writable = useDriveWritable();
-  if (!problem && writable) return null;
+  if (!failed && writable) return null;
   return (
     <p role="status" className="tt-banner">
-      {problem
+      {failed
         ? "The server doesn’t answer. You see what was last loaded; the app keeps trying."
         : "You can look at this space, but not change it. An admin of the space can give you that right."}
     </p>
@@ -100,15 +139,14 @@ function Banner() {
 function OpenPage({ path }: { path: string }) {
   const page = pageAt(path);
   const rights = useRights();
-  const allowed = page && mayOpen(page, rights);
   return (
     <div
       className={`mx-auto w-full max-w-7xl px-3 py-4 md:px-6! md:py-5! ${
         page?.fills ? "flex h-full min-h-96 flex-col" : ""
       }`}
     >
-      {allowed ? (
-        <page.Component />
+      {page && mayOpen(page, rights) ? (
+        <Contents page={page} />
       ) : (
         <EmptyState
           title={
@@ -124,4 +162,9 @@ function OpenPage({ path }: { path: string }) {
       )}
     </div>
   );
+}
+
+function Contents({ page }: { page: Page }) {
+  const Content = PAGE_CONTENTS[page.path];
+  return <Content />;
 }

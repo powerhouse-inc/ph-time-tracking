@@ -13,6 +13,7 @@ import { barsOf, formatAmount, groupsOf, thisWeek } from "../lib/report.js";
 import { ROLE_NAMES } from "../lib/roles.js";
 import {
   useLogOf,
+  useProjectOf,
   useRights,
   useRows,
   useSheets,
@@ -109,13 +110,13 @@ export default function DashboardPage() {
 
 /** Someone's running timer; an admin can stop one that was forgotten. */
 function WorkingNow({ person }: { person: PersonTime }) {
-  const { projects } = useWorkspace();
+  const projectOf = useProjectOf();
   const now = useNow(1000);
   const log = useLogOf()(person, person.sheetId);
   const [busy, run] = useBusy();
   const { running, name } = person;
   if (!running) return null;
-  const project = projects.find((p) => p.id === running.projectId);
+  const project = projectOf(running);
   return (
     <li className="flex items-center gap-3 rounded-lg bg-tt-hover px-3 py-2.5">
       <Avatar name={name} size={34} />

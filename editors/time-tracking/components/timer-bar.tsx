@@ -2,9 +2,10 @@ import { Play, Plus, Square, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import type { Details } from "../lib/api.js";
 import { recentWork } from "../lib/entries.js";
-import { useMyTime, useWorkspace } from "../lib/space.js";
+import { useMyTime, useProjectOf } from "../lib/space.js";
 import { formatDuration, secondsOf } from "../lib/time.js";
 import { useBusy } from "../lib/use-busy.js";
+import { useDraft } from "../lib/use-draft.js";
 import { useNow } from "../lib/use-now.js";
 import { EntryDialog } from "./entry-dialog.js";
 import { Confirm } from "./modal.js";
@@ -28,12 +29,12 @@ export function TimerBar() {
   if (!log) return null;
 
   const what: Details = running ?? next;
-  const change = (patch: Partial<Details>) => {
-    if (running) void log.changeRunning(patch);
+  const change = async (patch: Partial<Details>) => {
+    if (running) await log.changeRunning(patch);
     else setNext((details) => ({ ...details, ...patch }));
   };
   const start = (details: Details) =>
-    run(() => log.start(details, !!running).then(() => setNext(NOTHING)));
+    run(() => log.start(details).then(() => setNext(NOTHING)));
 
   return (
     <div className="tt-timerbar">
@@ -41,7 +42,7 @@ export function TimerBar() {
         key={running?.id ?? "next"}
         value={what.description}
         onChange={(description) => change({ description })}
-        onPick={change}
+        onPick={(details) => void change(details)}
         onEnter={(description) => {
           if (!running && !busy) start({ ...next, description });
         }}
@@ -50,12 +51,12 @@ export function TimerBar() {
         <ProjectPicker
           value={what.projectId}
           className="min-w-0 max-w-44 xl:max-w-72!"
-          onPick={change}
+          onPick={(patch) => void change(patch)}
         />
-        <TagPicker value={what.tags} onPick={(tags) => change({ tags })} />
+        <TagPicker value={what.tags} onPick={(tags) => void change({ tags })} />
         <BillableToggle
           value={what.billable}
-          onPick={(billable) => change({ billable })}
+          onPick={(billable) => void change({ billable })}
         />
       </div>
       <div className="ml-auto flex flex-none items-center gap-2">
@@ -152,31 +153,26 @@ function Description({
   onEnter,
 }: {
   value: string;
-  onChange: (description: string) => void;
+  onChange: (description: string) => Promise<unknown>;
   /** Takes over a former entry's text, project, tags and billable. */
   onPick: (details: Details) => void;
   onEnter: (description: string) => void;
 }) {
   const id = useId();
   const { entries } = useMyTime();
-  const { projects } = useWorkspace();
-  const [text, setText] = useState(value);
+  const projectOf = useProjectOf();
+  const draft = useDraft(value, onChange);
+  const { text } = draft;
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(-1);
-  // Follows a change made elsewhere, such as in another tab.
-  const [seen, setSeen] = useState(value);
-  if (seen !== value) {
-    setSeen(value);
-    setText(value);
-  }
   const recent = open ? recentWork(entries, text) : [];
   const save = () => {
     setOpen(false);
-    if (text.trim() !== value) onChange(text.trim());
+    draft.save(text);
   };
   const pick = ({ description, projectId, billable, tags }: Details) => {
     setOpen(false);
-    setText(description);
+    draft.drop();
     onPick({ description, projectId, billable, tags });
   };
 
@@ -195,7 +191,7 @@ function Description({
         onFocus={() => setOpen(true)}
         onBlur={save}
         onChange={(event) => {
-          setText(event.target.value);
+          draft.type(event.target.value);
           setOpen(true);
           setAt(-1);
         }}
@@ -223,7 +219,7 @@ function Description({
           className="tt-suggestions"
         >
           {recent.map((entry, index) => {
-            const project = projects.find((p) => p.id === entry.projectId);
+            const project = projectOf(entry);
             return (
               <li
                 key={entry.id}
@@ -232,11 +228,9 @@ function Description({
                 aria-selected={index === at}
                 data-active={index === at}
                 className="tt-option"
-                // Before the field is left, which would close the list.
-                onPointerDown={(event) => {
-                  event.preventDefault();
-                  pick(entry);
-                }}
+                // Leaving the field would close the list under the pointer.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => pick(entry)}
               >
                 <span className="min-w-0 truncate">{entry.description}</span>
                 {project && (

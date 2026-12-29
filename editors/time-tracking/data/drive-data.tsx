@@ -23,7 +23,7 @@ import {
 import { askMayChange } from "./access-api.js";
 import { VIEW_ONLY } from "./access.js";
 import { connect, type Connection } from "./connection.js";
-import { placeDrive, type DriveHome } from "./drive-home.js";
+import { forgetHome, homeOf } from "./drive-home.js";
 import { keepCurrent } from "./keep-current.js";
 import { createLiveDrive, type LiveDrive } from "./live-drive.js";
 import { createLoadableChecks } from "./loadable.js";
@@ -60,19 +60,6 @@ function useDrive(): DriveData {
   const drive = useContext(DriveContext);
   if (!drive) throw new Error("Time Tracking: no drive is open.");
   return drive;
-}
-
-type Directory = Parameters<typeof placeDrive>[0];
-const homes = new WeakMap<object, Map<string, Promise<DriveHome>>>();
-const NO_DIRECTORY = {};
-/** One lookup per directory and drive, so `use` meets the same promise on every render. */
-function homeOf(directory: Directory, driveId: string): Promise<DriveHome> {
-  const key = directory ?? NO_DIRECTORY;
-  let byDrive = homes.get(key);
-  if (!byDrive) homes.set(key, (byDrive = new Map()));
-  let home = byDrive.get(driveId);
-  if (!home) byDrive.set(driveId, (home = placeDrive(directory, driveId)));
-  return home;
 }
 
 type ServerBackend = Extract<Backend, { kind: "server" }>;
@@ -153,6 +140,10 @@ export function DriveDataProvider({
   const directory = useSwitchboards();
   const me = useUser()?.address.toLowerCase() ?? "";
   const home = use(homeOf(directory, driveId));
+  useEffect(() => {
+    if (home.kind !== "server")
+      return () => void forgetHome(directory, driveId);
+  }, [home, directory, driveId]);
   const backend = useMemo<Backend>(
     () =>
       home.kind === "server"
@@ -182,10 +173,10 @@ function connectionFor(backend: Backend, writable: boolean): Connection {
         await live.syncTree();
         return live.getSnapshot().documents ?? [];
       },
+      held: () => live.getSnapshot().documents ?? [],
       write: async (id, actions) => {
         guard();
-        const { rejected } = await live.write(id, actions);
-        if (rejected[0]) throw rejected[0];
+        await live.write(id, actions);
       },
       create: async (name, type) => {
         guard();
@@ -197,6 +188,7 @@ function connectionFor(backend: Backend, writable: boolean): Connection {
   }
   return {
     documents: () => Promise.resolve(connectDocuments.current),
+    held: () => connectDocuments.current,
     write: (id, actions) =>
       new Promise<void>((resolve, reject) => {
         dispatchActions(
@@ -229,7 +221,7 @@ function useConnectDocuments(enabled: boolean) {
   );
   const ids = useDeferredValue(listed);
   const loadable = ids?.length && cache ? use(check(cache, ids)) : undefined;
-  const documents = useDocuments(loadable?.ok as string[] | undefined);
+  const documents = useDocuments(loadable);
   useEffect(() => {
     if (enabled) connectDocuments.current = documents ?? [];
   }, [enabled, documents]);
@@ -254,14 +246,21 @@ export function useDriveDocuments(): readonly PHDocument[] {
   return snapshot?.documents ?? NONE;
 }
 
-/** Why the last read of the drive failed, if it did. */
-export function useDriveProblem(): string | undefined {
+/** Whether the drive's documents could be read, and how to try again. */
+export function useDriveReading() {
   const { backend } = useDrive();
   const server = backend.kind === "server" ? backend : undefined;
-  return useSyncExternalStore(
+  const snapshot = useSyncExternalStore(
     server ? server.live.subscribe : noSubscribe,
     server ? server.live.getSnapshot : nothing,
-  )?.error;
+  );
+  return {
+    failed: !!snapshot?.error,
+    /** Whether the drive's tree names a document of this type, readable or not. */
+    lists: (documentType: string) =>
+      !!snapshot?.nodes?.some((node) => node.documentType === documentType),
+    readAgain: () => server?.live.refresh() ?? Promise.resolve(),
+  };
 }
 
 /** Whether the person may change the drive; true until its server says otherwise. */

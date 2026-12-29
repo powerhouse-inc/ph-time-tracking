@@ -8,6 +8,12 @@ export interface Option {
   hint?: string;
 }
 
+/** Scrolls a list to the option the arrow keys are on. */
+export const showOption = (listId: string, index: number) =>
+  document
+    .getElementById(`${listId}-${index}`)
+    ?.scrollIntoView({ block: "nearest" });
+
 /**
  * A list to pick from by typing: arrows move, Enter picks. Where `onCreate` is
  * given, a name that isn't in the list yet can be made on the spot.
@@ -47,6 +53,11 @@ export function OptionList({
     setAt(0);
   };
 
+  const move = (index: number) => {
+    setAt(index);
+    showOption(id, index);
+  };
+
   return (
     <div className="flex max-h-80 w-64 flex-col">
       <input
@@ -64,8 +75,8 @@ export function OptionList({
           setAt(0);
         }}
         onKeyDown={(event) => {
-          if (event.key === "ArrowDown") setAt(Math.min(active + 1, count - 1));
-          else if (event.key === "ArrowUp") setAt(Math.max(active - 1, 0));
+          if (event.key === "ArrowDown") move(Math.min(active + 1, count - 1));
+          else if (event.key === "ArrowUp") move(Math.max(active - 1, 0));
           else if (event.key === "Enter" && count > 0) pick(active);
           else return;
           event.preventDefault();

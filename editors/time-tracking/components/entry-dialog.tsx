@@ -2,9 +2,11 @@ import type { TimeEntry } from "document-models/timesheet";
 import { useState, type SubmitEvent } from "react";
 import type { Details, TimeLog } from "../lib/api.js";
 import { clockOf, fromFields } from "../lib/calendar/time.js";
+import { changed, isEmpty } from "../lib/changed.js";
 import { removeEntries } from "../lib/entries.js";
 import {
   addDays,
+  dayFromKey,
   formatDuration,
   localDayKey,
   parseDuration,
@@ -34,7 +36,7 @@ export function EntryDialog({
   onClose,
 }: {
   log: TimeLog;
-  /** The entry to change; without one the dialog adds a new entry. */
+  /** The entry to change, as it is when the dialog opens; without one a new entry is added. */
   entry?: TimeEntry;
   /** What a new entry starts with. */
   details?: Details;
@@ -42,8 +44,11 @@ export function EntryDialog({
   onSaved?: () => void;
   onClose: () => void;
 }) {
-  const [first] = useState(() => entry ?? span ?? lastHour());
-  const [from, to] = [new Date(first.start), new Date(first.end)];
+  /** The times to the second, which the fields don't show; they count as long as those agree. */
+  const [exact, setExact] = useState(() => {
+    const { start, end } = entry ?? span ?? lastHour();
+    return { start: new Date(start), end: new Date(end) };
+  });
   const [what, setWhat] = useState<Details>(
     entry ??
       details ?? {
@@ -53,28 +58,46 @@ export function EntryDialog({
         tags: [],
       },
   );
-  const [day, setDay] = useState(localDayKey(from));
-  const [startClock, setStartClock] = useState(clockOf(from));
-  const [endClock, setEndClock] = useState(clockOf(to));
+  const [day, setDay] = useState(localDayKey(exact.start));
+  const [startClock, setStartClock] = useState(clockOf(exact.start));
+  const [endClock, setEndClock] = useState(clockOf(exact.end));
   const [busy, run] = useBusy();
   const change = (patch: Partial<Details>) =>
     setWhat((w) => ({ ...w, ...patch }));
 
-  // An untouched time keeps its seconds, which the fields don't show.
   const start =
-    day === localDayKey(from) && startClock === clockOf(from)
-      ? from
+    day === localDayKey(exact.start) && startClock === clockOf(exact.start)
+      ? exact.start
       : fromFields(day, startClock);
   let end = fromFields(day, endClock);
   // An end before its start is on the next day: work over midnight.
   if (start && end && end <= start && endClock !== startClock)
     end = addDays(end, 1);
-  if (start === from && endClock === clockOf(to)) end = to;
+  if (start === exact.start && endClock === clockOf(exact.end)) end = exact.end;
   const times =
     start && end
       ? { start: start.toISOString(), end: end.toISOString() }
       : undefined;
   const seconds = times ? secondsOf(times) : 0;
+
+  const moveTo = (next: string) => {
+    setDay(next);
+    const days = Math.round(
+      (+dayFromKey(next) - +dayFromKey(localDayKey(exact.start))) / 864e5,
+    );
+    // Not a number while the date is half typed.
+    if (days)
+      setExact(({ start, end }) => ({
+        start: addDays(start, days),
+        end: addDays(end, days),
+      }));
+  };
+  const lastFor = (typed: number) => {
+    if (!start) return;
+    const end = new Date(+start + typed * 1000);
+    setExact({ start, end });
+    setEndClock(clockOf(end));
+  };
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -87,9 +110,11 @@ export function EntryDialog({
       tags,
     };
     run(async () => {
-      await (entry
-        ? log.update([entry.id], { ...values, ...times })
-        : log.add(values, times));
+      if (!entry) await log.add(values, times);
+      else {
+        const patch = changed(entry, { ...values, ...times });
+        if (!isEmpty(patch)) await log.update([entry.id], patch);
+      }
       onSaved?.();
       onClose();
     });
@@ -126,7 +151,7 @@ export function EntryDialog({
               required
               className="tt-input"
               value={day}
-              onChange={(e) => setDay(e.target.value)}
+              onChange={(e) => moveTo(e.target.value)}
             />
           </label>
           <label className="tt-field">
@@ -139,8 +164,8 @@ export function EntryDialog({
               title="For example 1:30, 1.5 or 90m"
               onBlur={(e) => {
                 const typed = parseDuration(e.target.value);
-                if (start && typed && typed !== seconds && typed < 86_400)
-                  setEndClock(clockOf(new Date(+start + typed * 1000)));
+                if (typed && typed !== seconds && typed < 86_400)
+                  lastFor(typed);
                 else e.target.value = formatDuration(seconds);
               }}
             />

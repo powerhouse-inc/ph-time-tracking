@@ -13,7 +13,7 @@ import { asNode, type NodeLike } from "./node.js";
 export interface DriveSource {
   /** The drive document itself. */
   getDrive: () => Promise<PHDocument>;
-  /** These records; one the server refuses or no longer has is left out. */
+  /** These records; one the server refuses or no longer has is left out. Throws when it doesn't answer. */
   getMany: (ids: readonly string[]) => Promise<readonly PHDocument[]>;
   /** Applies actions to a document; returns it with the operations they appended. */
   execute: (id: string, actions: readonly Action[]) => Promise<PHDocument>;
@@ -38,39 +38,16 @@ export interface DriveChange {
   parentId?: string | null;
 }
 
-/** An action the document did not apply, as Connect reports one. */
-export type Rejected = Error & {
-  documentId: string;
-  scope: string;
-  actionId: string;
-  actionType: string;
-  index: number;
-  kind: "reducer-error" | "denied";
-};
-
-/** The actions among `actions` whose operations in `document` carry an error. */
-export function rejectedActions(
+/** Why the document did not apply some of `actions`, if it didn't. */
+export function refusalOf(
   document: PHDocument,
   actions: readonly Action[],
-): Rejected[] {
+): Error | undefined {
   const asked = new Set(actions.map((a) => a.id));
-  const out: Rejected[] = [];
-  for (const [scope, operations] of Object.entries(document.operations ?? {})) {
-    for (const op of operations ?? []) {
-      if (!op.error || !asked.has(op.action.id)) continue;
-      out.push(
-        Object.assign(new Error(op.error), {
-          documentId: document.header.id,
-          scope,
-          actionId: op.action.id,
-          actionType: op.action.type,
-          index: op.index,
-          kind: "reducer-error" as const,
-        }),
-      );
-    }
-  }
-  return out;
+  for (const operations of Object.values(document.operations ?? {}))
+    for (const { error, action } of operations ?? [])
+      if (error && asked.has(action.id)) return new Error(error);
+  return undefined;
 }
 
 /** How far a document has come: the sum of its scopes' revisions. */
@@ -223,12 +200,13 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
     return Promise.resolve();
   }
 
-  /** Writes to a document on the server and takes the result in at once. */
+  /** Writes to a document on the server and takes the result in at once; throws when it refuses. */
   async function write(id: string, actions: readonly Action[]) {
     const document = await source.execute(id, actions);
     if (id === driveId) await takeTree(document, false);
     else takeRecords([document]);
-    return { document, rejected: rejectedActions(document, actions) };
+    const refusal = refusalOf(document, actions);
+    if (refusal) throw refusal;
   }
 
   return {

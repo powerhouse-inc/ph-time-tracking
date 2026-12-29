@@ -1,8 +1,7 @@
-import { ROLE_NAMES } from "../lib/roles.js";
-import { sameAddress } from "../lib/address.js";
+import { memberOf, ROLE_NAMES } from "../lib/roles.js";
 import { useRights, useMe, useWorkspace } from "../lib/space.js";
 import { Link, usePathname } from "../nav.js";
-import { mayOpen, MENU, pageAt, TIME_VIEWS } from "../pages/index.js";
+import { mayOpen, MENU, pageAt, TIME_VIEWS } from "../pages/list.js";
 import { Avatar } from "./ui.js";
 
 /** The pages, and who is signed in. */
@@ -10,15 +9,15 @@ export function Sidebar({ onPick }: { onPick?: () => void }) {
   const open = pageAt(usePathname());
   // The calendar and the timesheet are other views of the timer's page.
   const here = open && TIME_VIEWS.includes(open) ? TIME_VIEWS[0] : open;
-  const { name, members } = useWorkspace();
+  const workspace = useWorkspace();
   const rights = useRights();
   const me = useMe();
-  const role = members.find((m) => sameAddress(m.address, me?.address))?.role;
+  const role = memberOf(workspace, me?.address)?.role;
 
   return (
     <div className="flex h-full flex-col text-tt-sidetext">
       <div className="px-4 pt-4 pb-4">
-        <div className="truncate text-base font-bold">{name}</div>
+        <div className="truncate text-base font-bold">{workspace.name}</div>
         <div className="text-xs text-tt-sidemuted">Time Tracking</div>
       </div>
       <nav

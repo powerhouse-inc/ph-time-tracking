@@ -58,6 +58,12 @@ export async function createOnServer(
   return created.header.id;
 }
 
+/** Whether the server said that a record is gone or not for this person, rather than nothing. */
+const isLeftOut = (reason: unknown) =>
+  /not found|was purged|forbidden|insufficient permissions/i.test(
+    reason instanceof Error ? reason.message : String(reason),
+  );
+
 /** The drive's server as the live copy reads and writes it. */
 export function serverDriveSource(base: string, driveId: string): DriveSource {
   const client = serverClient(base);
@@ -72,9 +78,9 @@ export function serverDriveSource(base: string, driveId: string): DriveSource {
           out.push(...(await client.getMany<PHDocument>([...chunk])));
         } catch {
           // One refused or missing record fails a batch: ask one by one and keep the rest.
-          const settled = await Promise.allSettled(chunk.map(one));
-          for (const s of settled)
+          for (const s of await Promise.allSettled(chunk.map(one)))
             if (s.status === "fulfilled") out.push(s.value);
+            else if (!isLeftOut(s.reason)) throw s.reason;
         }
       }
       return out;

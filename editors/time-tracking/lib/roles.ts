@@ -11,6 +11,15 @@ export const ROLE_NAMES: Record<Role, string> = {
   MEMBER: "Member",
 };
 
+/** The team's member with an address; undefined for someone who isn't in it, or not any more. */
+export const memberOf = (
+  { members }: Pick<WorkspaceState, "members">,
+  address: string | undefined,
+) =>
+  members.find(
+    (m) => m.status !== "ARCHIVED" && sameAddress(m.address, address),
+  );
+
 const MANAGING: Role[] = ["ADMIN", "MANAGER", "BILLING"];
 
 const admins = ({ members }: WorkspaceState) =>
@@ -32,9 +41,7 @@ export function rightsIn(
 ): Rights {
   // A space whose last admin is gone can still be run, or nobody could repair it.
   if (admins(workspace).length === 0) return { manages: true, controls: true };
-  const role = workspace.members.find(
-    (m) => m.status !== "ARCHIVED" && sameAddress(m.address, address),
-  )?.role;
+  const role = memberOf(workspace, address)?.role;
   return {
     manages: !!role && MANAGING.includes(role),
     controls: role === "ADMIN",

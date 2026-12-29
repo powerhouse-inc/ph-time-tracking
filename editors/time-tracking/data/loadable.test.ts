@@ -60,29 +60,20 @@ describe("createLoadableChecks", () => {
   it("leaves out a record the server refuses, keeping the others in order", async () => {
     const check = createLoadableChecks();
     const { cache } = server(["gone"]);
-    await expect(check(cache, ["a", "gone", "b"])).resolves.toEqual({
-      ok: ["a", "b"],
-      refused: ["gone"],
-    });
+    await expect(check(cache, ["a", "gone", "b"])).resolves.toEqual(["a", "b"]);
   });
 
   it("reads the records in one batch where the cache batches, then answers each from the cache", async () => {
     const check = createLoadableChecks();
     const { cache, network } = stackCache(["gone"]);
-    await expect(check(cache, ["a", "gone", "b"])).resolves.toEqual({
-      ok: ["a", "b"],
-      refused: ["gone"],
-    });
+    await expect(check(cache, ["a", "gone", "b"])).resolves.toEqual(["a", "b"]);
     expect(network).toEqual(["batch a gone b"]);
   });
 
   it("leaves out only the refused record where a batch fails on one refusal, as an older stack's does", async () => {
     const check = createLoadableChecks();
     const { cache, network } = stackCache(["gone"], "fails");
-    await expect(check(cache, ["a", "gone", "b"])).resolves.toEqual({
-      ok: ["a", "b"],
-      refused: ["gone"],
-    });
+    await expect(check(cache, ["a", "gone", "b"])).resolves.toEqual(["a", "b"]);
     expect(network).toEqual(["batch a gone b"]);
   });
 
@@ -121,52 +112,24 @@ describe("createLoadableChecks", () => {
         return Promise.resolve({ id });
       },
     };
-    await expect(check(cache, ["bad", "a"])).resolves.toEqual({
-      ok: ["a"],
-      refused: ["bad"],
-    });
-  });
-
-  it("says which records it left out, and says nothing when none were", async () => {
-    const leftOut: string[][] = [];
-    const check = createLoadableChecks({
-      onRefused: (ids) => leftOut.push([...ids]),
-    });
-    await check(server(["gone"]).cache, ["a", "gone"]);
-    await check(server().cache, ["a"]);
-    expect(leftOut).toEqual([["gone"]]);
+    await expect(check(cache, ["bad", "a"])).resolves.toEqual(["a"]);
   });
 
   it("keeps each document cache's answers apart", async () => {
     const check = createLoadableChecks();
     const one = server(["a"]);
     const other = server();
-    await expect(check(one.cache, ["a"])).resolves.toEqual({
-      ok: [],
-      refused: ["a"],
-    });
-    await expect(check(other.cache, ["a"])).resolves.toEqual({
-      ok: ["a"],
-      refused: [],
-    });
-  });
-
-  it("still answers when it may keep no answers at all", async () => {
-    const check = createLoadableChecks({ limit: 0 });
-    await expect(check(server().cache, ["a"])).resolves.toEqual({
-      ok: ["a"],
-      refused: [],
-    });
+    await expect(check(one.cache, ["a"])).resolves.toEqual([]);
+    await expect(check(other.cache, ["a"])).resolves.toEqual(["a"]);
   });
 
   it("forgets the oldest answers past its limit, so a long session does not grow without end", async () => {
-    const check = createLoadableChecks({ limit: 2 });
+    const check = createLoadableChecks();
     const { cache, asked } = server();
-    await check(cache, ["a"]);
-    await check(cache, ["b"]);
-    await check(cache, ["c"]);
-    await check(cache, ["b"]);
-    await check(cache, ["a"]);
-    expect(asked).toEqual(["a", "b", "c", "a"]);
+    const ids = Array.from({ length: 51 }, (_, i) => `record ${i}`);
+    for (const id of ids) await check(cache, [id]);
+    await check(cache, [ids[1]!]);
+    await check(cache, [ids[0]!]);
+    expect(asked).toEqual([...ids, ids[0]]);
   });
 });

@@ -27,13 +27,10 @@ const DAYS_SHOWN = 14;
 export function EntryList({
   entries,
   log,
-  timing,
   onEdit,
 }: {
   entries: readonly TimeEntry[];
   log: TimeLog;
-  /** Whether the timer runs; starting another entry stops it first. */
-  timing: boolean;
   onEdit: (entry: TimeEntry) => void;
 }) {
   const [shown, setShown] = useState(DAYS_SHOWN);
@@ -54,7 +51,6 @@ export function EntryList({
               key={group.at(-1)!.id}
               entries={group}
               log={log}
-              timing={timing}
               onEdit={onEdit}
             />
           ))}
@@ -76,7 +72,6 @@ export function EntryList({
 type RowProps = {
   entries: TimeEntry[];
   log: TimeLog;
-  timing: boolean;
   onEdit: (entry: TimeEntry) => void;
 };
 
@@ -99,7 +94,6 @@ function EntryGroup(props: RowProps) {
 function EntryRow({
   entries,
   log,
-  timing,
   onEdit,
   open = false,
   onToggle,
@@ -114,7 +108,7 @@ function EntryRow({
   const { description, projectId, billable, tags } = entry;
   const name = description || "the entry without a description";
   const change = (patch: Partial<Details>) =>
-    void log.update(
+    log.update(
       entries.map(({ id }) => id),
       patch,
     );
@@ -148,14 +142,17 @@ function EntryRow({
         <ProjectPicker
           value={projectId}
           className="max-w-full self-start md:max-w-56! md:self-center!"
-          onPick={change}
+          onPick={(patch) => void change(patch)}
         />
       </div>
       <div className="hidden items-center md:flex!">
-        <TagPicker value={tags} onPick={(next) => change({ tags: next })} />
+        <TagPicker
+          value={tags}
+          onPick={(next) => void change({ tags: next })}
+        />
         <BillableToggle
           value={billable}
-          onPick={(next) => change({ billable: next })}
+          onPick={(next) => void change({ billable: next })}
         />
       </div>
       <button
@@ -181,7 +178,7 @@ function EntryRow({
         className="tt-icon-btn"
         aria-label={`Continue ${name}`}
         title="Continue"
-        onClick={() => void log.start(entry, timing)}
+        onClick={() => void log.start(entry)}
       >
         <Play size={16} fill="currentColor" />
       </button>

@@ -7,7 +7,7 @@ import type { RunningEntry } from "document-models/timesheet";
 import { shortAddress } from "./address.js";
 import type { Sheet } from "./read.js";
 import { sumOf, type Range, type Row, type Sum } from "./report.js";
-import { addDays, localDayKey, totalSeconds } from "./time.js";
+import { addDays, dayOf, localDayKey, totalSeconds } from "./time.js";
 
 export interface PersonTime extends Sum {
   /** In lower case; "" for a member without an address. */
@@ -36,7 +36,7 @@ function weeksOfWork({ from, to }: Range): number {
 
 /**
  * The team's members, also those without any time, then everybody else with
- * time in the period: hours of someone who left still count.
+ * time in the period or a running timer: hours of someone who left still count.
  */
 export function teamTime(
   { members }: WorkspaceState,
@@ -49,7 +49,7 @@ export function teamTime(
   const weeks = weeksOfWork(period);
   const byOwner = Map.groupBy(rows, (row) => row.owner);
   const sheetOf = new Map(
-    sheets.map((s) => [s.ownerAddress?.toLowerCase(), s]),
+    sheets.map((s) => [s.ownerAddress?.toLowerCase() ?? "", s]),
   );
   const today = localDayKey(now);
   const personOf = (address: string, member?: Member): PersonTime => {
@@ -67,9 +67,7 @@ export function teamTime(
       sheetId: sheet?.id,
       running: sheet?.running ?? undefined,
       rows: own,
-      today: totalSeconds(
-        all.filter((row) => localDayKey(new Date(row.start)) === today),
-      ),
+      today: totalSeconds(all.filter((row) => dayOf(row) === today)),
       lastEnd: all[0]?.end,
       planned: member?.weeklyHours
         ? member.weeklyHours * weeks * 3600
@@ -80,7 +78,7 @@ export function teamTime(
     .filter((m) => m.status !== "ARCHIVED")
     .map((m) => personOf(m.address?.toLowerCase() ?? "", m));
   const listed = new Set(active.map((person) => person.address));
-  const others = [...byOwner.keys()]
+  const others = [...sheetOf.keys()]
     .filter((address) => address && !listed.has(address))
     .map((address) =>
       personOf(
@@ -88,6 +86,6 @@ export function teamTime(
         members.find((m) => m.address?.toLowerCase() === address),
       ),
     )
-    .filter((person) => person.seconds > 0);
+    .filter((person) => person.seconds > 0 || person.running);
   return [...active, ...others];
 }

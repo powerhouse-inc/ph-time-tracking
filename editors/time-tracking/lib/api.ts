@@ -10,7 +10,7 @@ import {
 } from "document-models/timetracking-workspace";
 import { connection } from "../data/connection.js";
 import { sameAddress } from "./address.js";
-import { readSheets, readWorkspace, type Person } from "./read.js";
+import { readSheets, readWorkspace, type Person, type Sheet } from "./read.js";
 import type { Span } from "./time.js";
 
 /**
@@ -97,58 +97,78 @@ const details = ({ description, projectId, billable, tags }: Details) => ({
   tags: [...tags],
 });
 
-/** How one person changes their own hours. */
-export function timeLog(me: Person, sheetId: string | undefined) {
-  const sheet = Timesheet.actions;
-  const change = (...actions: Action[]) =>
-    inTurn(async () =>
-      connection().write(sheetId ?? (await sheetOf(me)), actions),
-    );
+/** What a timesheet holds when a change to it is due. */
+export type Held = Pick<Sheet, "entries" | "running">;
+
+const EMPTY: Held = { entries: [], running: null };
+const sheet = Timesheet.actions;
+
+const putOn = (id: string, what: Details, { start, end }: Span) =>
+  sheet.addEntry({ id, start, end, ...details(what) });
+export const newEntry = (what: Details, span: Span) =>
+  putOn(randomId(), what, span);
+
+/** How one person's hours are changed. */
+export function timeLog(owner: Person, sheetId: string | undefined) {
+  /**
+   * Changes the sheet by what is in it when the change is its turn: a view may
+   * not show yet what the one before did.
+   */
+  const change = (plan: (held: Held) => Action[]) =>
+    inTurn(async () => {
+      const id = sheetId ?? (await sheetOf(owner));
+      const held = readSheets(connection().held()).find((s) => s.id === id);
+      const actions = plan(held ?? EMPTY);
+      if (actions.length > 0) await connection().write(id, actions);
+    });
   return {
+    change,
     /** Starts the timer; one that runs is stopped and kept. */
-    start: (what: Details, running: boolean) => {
+    start: (what: Details) => {
       const at = now();
-      return change(
+      return change(({ running }) => [
         ...(running ? [sheet.stopTimer({ end: at })] : []),
         sheet.startTimer({ id: randomId(), start: at, ...details(what) }),
-      );
+      ]);
     },
-    changeRunning: (patch: Partial<Details> & { start?: string }) =>
-      change(sheet.updateTimer({ ...patch, tags: patch.tags?.slice() })),
-    stop: () => change(sheet.stopTimer({ end: now() })),
-    discard: () => change(sheet.discardTimer({})),
-    add: (what: Details, { start, end }: Span) =>
-      change(sheet.addEntry({ id: randomId(), start, end, ...details(what) })),
+    changeRunning: (patch: Partial<Details>) =>
+      change(() => [
+        sheet.updateTimer({ ...patch, tags: patch.tags?.slice() }),
+      ]),
+    stop: () => {
+      const at = now();
+      return change(() => [sheet.stopTimer({ end: at })]);
+    },
+    discard: () => change(() => [sheet.discardTimer({})]),
+    add: (what: Details, span: Span) => change(() => [newEntry(what, span)]),
     /** Changes one entry, or the same thing in several. */
     update: (ids: readonly string[], patch: Partial<Details & Span>) =>
-      change(
-        ...ids.map((id) =>
+      change(() =>
+        ids.map((id) =>
           sheet.updateEntry({ id, ...patch, tags: patch.tags?.slice() }),
         ),
       ),
-    /** Gives a tag another name in all of them, or takes it off. */
-    retag: (entries: readonly TimeEntry[], from: string, to?: string) =>
-      change(
-        ...entries.map(({ id, tags }) =>
-          sheet.updateEntry({
-            id,
-            tags: [
-              ...new Set(
-                tags.flatMap((tag) => (tag === from ? (to ?? []) : tag)),
-              ),
-            ],
-          }),
-        ),
-      ),
+    /** Gives a tag another name wherever it is, or takes it off. */
+    retag: (from: string, to?: string) => {
+      const renamed = (tags: readonly string[]) => [
+        ...new Set(tags.flatMap((tag) => (tag === from ? (to ?? []) : tag))),
+      ];
+      return change(({ entries, running }) => [
+        ...entries
+          .filter(({ tags }) => tags.includes(from))
+          .map(({ id, tags }) =>
+            sheet.updateEntry({ id, tags: renamed(tags) }),
+          ),
+        ...(running?.tags.includes(from)
+          ? [sheet.updateTimer({ tags: renamed(running.tags) })]
+          : []),
+      ]);
+    },
     remove: (entries: readonly TimeEntry[]) =>
-      change(...entries.map(({ id }) => sheet.deleteEntry({ id }))),
+      change(() => entries.map(({ id }) => sheet.deleteEntry({ id }))),
     /** Puts deleted entries back as they were. */
     restore: (entries: readonly TimeEntry[]) =>
-      change(
-        ...entries.map((entry) =>
-          sheet.addEntry({ ...entry, tags: [...entry.tags] }),
-        ),
-      ),
+      change(() => entries.map((entry) => putOn(entry.id, entry, entry))),
   };
 }
 export type TimeLog = ReturnType<typeof timeLog>;

@@ -4,7 +4,12 @@ import { useState } from "react";
 import { workspaceApi, type Details } from "../lib/api.js";
 import { nextColor } from "../lib/colors.js";
 import { tagsIn } from "../lib/entries.js";
-import { useRights, useSheets, useWorkspace } from "../lib/space.js";
+import {
+  useProjectOf,
+  useReadable,
+  useRights,
+  useWorkspace,
+} from "../lib/space.js";
 import { OptionList, type Option } from "./option-list.js";
 import { Popover } from "./popover.js";
 import { Dot, ProjectName } from "./ui.js";
@@ -19,24 +24,9 @@ export function ProjectPicker({
   onPick: (patch: Partial<Details>) => void;
   className?: string;
 }) {
-  const { id, projects, clients } = useWorkspace();
-  const { manages } = useRights();
-  const clientName = (clientId: string | null | undefined) =>
-    clients.find((c) => c.id === clientId)?.name;
-  const chosen = projects.find((p) => p.id === value);
-  const client = clientName(chosen?.clientId);
-  const options: Option[] = [
-    ...(value ? [{ key: "", name: "No project" }] : []),
-    ...projects
-      .filter((p) => p.status === "ACTIVE")
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((p) => ({
-        key: p.id,
-        name: p.name,
-        color: p.color,
-        hint: clientName(p.clientId),
-      })),
-  ];
+  const { clients } = useWorkspace();
+  const chosen = useProjectOf()({ projectId: value });
+  const client = clients.find((c) => c.id === chosen?.clientId);
   return (
     <Popover
       label={chosen ? `Project: ${chosen.name}` : "Add a project"}
@@ -47,7 +37,9 @@ export function ProjectPicker({
             <Dot color={chosen.color} />
             <ProjectName {...chosen} />
             {client && (
-              <span className="hidden truncate lg:inline!">· {client}</span>
+              <span className="hidden truncate lg:inline!">
+                · {client.name}
+              </span>
             )}
           </>
         ) : (
@@ -59,39 +51,65 @@ export function ProjectPicker({
       }
     >
       {(close) => (
-        <OptionList
-          label="Find a project"
-          options={options}
-          chosen={value ? [value] : []}
-          onPick={(key) => {
+        <ProjectOptions
+          value={value}
+          onPick={(patch) => {
             close();
-            const picked = projects.find((p) => p.id === key);
-            onPick(
-              picked
-                ? { projectId: picked.id, billable: picked.billable }
-                : { projectId: null },
-            );
+            onPick(patch);
           }}
-          onCreate={
-            manages
-              ? (name) => {
-                  close();
-                  void workspaceApi
-                    .addProject(id, {
-                      name,
-                      color: nextColor(projects),
-                      billable: true,
-                      clientId: null,
-                      hourlyRate: null,
-                      estimatedHours: null,
-                    })
-                    .then((projectId) => onPick({ projectId, billable: true }));
-                }
-              : undefined
-          }
         />
       )}
     </Popover>
+  );
+}
+
+function ProjectOptions({
+  value,
+  onPick,
+}: {
+  value: string | null | undefined;
+  onPick: (patch: Partial<Details>) => void;
+}) {
+  const { id, projects, clients } = useWorkspace();
+  const { manages } = useRights();
+  const options: Option[] = [
+    ...(value ? [{ key: "", name: "No project" }] : []),
+    ...projects
+      .filter((p) => p.status === "ACTIVE")
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((p) => ({
+        key: p.id,
+        name: p.name,
+        color: p.color,
+        hint: clients.find((c) => c.id === p.clientId)?.name,
+      })),
+  ];
+  const create = async (name: string) => {
+    const projectId = await workspaceApi.addProject(id, {
+      name,
+      color: nextColor(projects),
+      billable: true,
+      clientId: null,
+      hourlyRate: null,
+      estimatedHours: null,
+    });
+    onPick({ projectId, billable: true });
+  };
+  return (
+    <OptionList
+      label="Find a project"
+      options={options}
+      chosen={value ? [value] : []}
+      onPick={(key) => {
+        const picked = projects.find((p) => p.id === key);
+        onPick(
+          picked
+            ? { projectId: picked.id, billable: picked.billable }
+            : { projectId: null },
+        );
+      }}
+      onCreate={manages ? (name) => void create(name) : undefined}
+    />
   );
 }
 
@@ -102,10 +120,8 @@ export function TagPicker({
   value: readonly string[];
   onPick: (tags: string[]) => void;
 }) {
-  const sheets = useSheets();
   // Kept here while the list is open, so several clicks make one change.
   const [draft, setDraft] = useState<readonly string[]>(value);
-  const known = new Set([...tagsIn(sheets), ...draft]);
   return (
     <Popover
       label={value.length ? `Tags: ${value.join(", ")}` : "Add tags"}
@@ -124,22 +140,33 @@ export function TagPicker({
           onPick([...draft]);
       }}
     >
-      {() => (
-        <OptionList
-          label="Find or add a tag"
-          options={[...known].map((tag) => ({ key: tag, name: tag }))}
-          chosen={draft}
-          onPick={(tag) =>
-            setDraft((tags) =>
-              tags.includes(tag)
-                ? tags.filter((t) => t !== tag)
-                : [...tags, tag],
-            )
-          }
-          onCreate={(tag) => setDraft((tags) => [...tags, tag])}
-        />
-      )}
+      {() => <TagOptions chosen={draft} onChange={setDraft} />}
     </Popover>
+  );
+}
+
+function TagOptions({
+  chosen,
+  onChange,
+}: {
+  chosen: readonly string[];
+  onChange: (tags: readonly string[]) => void;
+}) {
+  const known = new Set([...tagsIn(useReadable()), ...chosen]);
+  return (
+    <OptionList
+      label="Find or add a tag"
+      options={[...known].map((tag) => ({ key: tag, name: tag }))}
+      chosen={chosen}
+      onPick={(tag) =>
+        onChange(
+          chosen.includes(tag)
+            ? chosen.filter((t) => t !== tag)
+            : [...chosen, tag],
+        )
+      }
+      onCreate={(tag) => onChange([...chosen, tag])}
+    />
   );
 }
 

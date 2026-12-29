@@ -10,6 +10,7 @@ import { colorFor, NEUTRAL } from "./colors.js";
 import type { Sheet, Workspace } from "./read.js";
 import {
   addDays,
+  dayOf,
   formatDuration,
   localDayKey,
   percent,
@@ -30,7 +31,7 @@ export interface Row extends TimeEntry {
 }
 
 export function rowsOf(
-  sheets: readonly Sheet[],
+  sheets: readonly Pick<Sheet, "id" | "ownerAddress" | "entries">[],
   {
     projects,
     clients,
@@ -337,7 +338,7 @@ export function statsOf(
   money: string | undefined,
 ): [name: string, value: string][] {
   const { seconds, billable, amount } = sumOf(rows);
-  const days = new Set(rows.map((row) => localDayKey(new Date(row.start))));
+  const days = new Set(rows.map(dayOf));
   return [
     ["Total", formatDuration(seconds)],
     ["Billable", `${formatDuration(billable)} · ${percent(billable, seconds)}`],
@@ -385,7 +386,7 @@ export function csvOf(rows: readonly Row[], currency?: string): string {
       row.project?.name ?? "",
       row.description,
       row.billable ? "Yes" : "No",
-      localDayKey(new Date(row.start)),
+      dayOf(row),
       clock(row.start),
       localDayKey(new Date(row.end)),
       clock(row.end),

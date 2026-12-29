@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useMyTime } from "../lib/space.js";
 import {
+  dayOf,
   formatDuration,
   localDayKey,
   startOfWeek,
@@ -8,7 +9,7 @@ import {
 } from "../lib/time.js";
 import { useNow } from "../lib/use-now.js";
 import { Link, usePathname } from "../nav.js";
-import { TIME_VIEWS } from "../pages/index.js";
+import { TIME_VIEWS } from "../pages/list.js";
 
 const NAMES = ["List", "Calendar", "Timesheet"];
 
@@ -43,7 +44,7 @@ function Totals() {
   const today = localDayKey(now);
   const monday = startOfWeek(now);
   const sums = [
-    ["Today", all.filter((e) => localDayKey(new Date(e.start)) === today)],
+    ["Today", all.filter((e) => dayOf(e) === today)],
     ["This week", all.filter((e) => new Date(e.start) >= monday)],
   ] as const;
   return (

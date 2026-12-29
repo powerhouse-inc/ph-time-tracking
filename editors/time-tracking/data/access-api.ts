@@ -51,7 +51,7 @@ export async function probeDrive(
     { id: driveId },
   );
   return "failed" in reply
-    ? { kind: "unreachable", detail: unreachable(reply.failed) }
+    ? { kind: "unreachable" }
     : probeVerdict(reply.status, reply.body);
 }
 

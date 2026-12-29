@@ -1,7 +1,7 @@
 /** A person's entries, as the list and the timer's suggestions show them. */
 import type { TimeEntry } from "document-models/timesheet";
 import type { Details, TimeLog } from "./api.js";
-import { localDayKey } from "./time.js";
+import { dayOf } from "./time.js";
 import { toast } from "./toast.js";
 
 const sameWork = ({ description, projectId, billable, tags }: Details) =>
@@ -19,9 +19,7 @@ export interface Day {
 
 /** The days with entries, newest first. */
 export function daysOf(entries: readonly TimeEntry[]): Day[] {
-  const days = Map.groupBy([...entries].sort(newestFirst), (entry) =>
-    localDayKey(new Date(entry.start)),
-  );
+  const days = Map.groupBy([...entries].sort(newestFirst), dayOf);
   return [...days].map(([key, own]) => ({
     key,
     entries: own,

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useBackdrop } from "../lib/use-backdrop.js";
 import { Sidebar } from "./sidebar.js";
 
 /**
@@ -33,12 +34,7 @@ export function PhoneMenu({ onClose }: { onClose: () => void }) {
     };
   }, []);
   return (
-    <div
-      className="tt-menu"
-      onPointerDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
+    <div className="tt-menu" {...useBackdrop(onClose)}>
       <div
         ref={ref}
         role="dialog"

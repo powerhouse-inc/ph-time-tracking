@@ -2,7 +2,7 @@ import type { TimeEntry } from "document-models/timesheet";
 import { layoutDay } from "../../lib/calendar/layout.js";
 import { getMonthGrid, isToday } from "../../lib/calendar/time.js";
 import { NEUTRAL } from "../../lib/colors.js";
-import { useWorkspace } from "../../lib/space.js";
+import { useProjectOf } from "../../lib/space.js";
 import {
   formatDuration,
   formatTimeOfDay,
@@ -25,9 +25,8 @@ export function MonthGrid({
   onDay: (day: Date) => void;
 }) {
   const days = getMonthGrid(date);
-  const { projects } = useWorkspace();
-  const colorOf = ({ projectId }: TimeEntry) =>
-    projects.find((p) => p.id === projectId)?.color ?? NEUTRAL;
+  const projectOf = useProjectOf();
+  const colorOf = (entry: TimeEntry) => projectOf(entry)?.color ?? NEUTRAL;
   return (
     <div className="h-full overflow-y-auto">
       <div className="grid grid-cols-7 border-b border-tt-line text-center text-xs font-semibold text-tt-muted">

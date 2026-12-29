@@ -5,7 +5,7 @@ import {
   dayName,
   formatDuration,
   formatTimeOfDay,
-  localDayKey,
+  dayOf,
 } from "../lib/time.js";
 import { EntryDialog } from "./entry-dialog.js";
 import type { Money } from "./report-summary.js";
@@ -67,8 +67,8 @@ export function Entries({ rows, money }: { rows: readonly Row[] } & Money) {
                   </td>
                   {manages && <td>{row.person}</td>}
                   <td className="whitespace-nowrap text-tt-muted">
-                    {dayName(localDayKey(new Date(row.start)))},{" "}
-                    {formatTimeOfDay(row.start)} – {formatTimeOfDay(row.end)}
+                    {dayName(dayOf(row))}, {formatTimeOfDay(row.start)} –{" "}
+                    {formatTimeOfDay(row.end)}
                   </td>
                   <td data-number>{formatDuration(row.seconds)}</td>
                   {money && (

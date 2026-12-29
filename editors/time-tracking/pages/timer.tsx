@@ -27,12 +27,7 @@ export default function TimerPage() {
           </p>
         </EmptyState>
       ) : (
-        <EntryList
-          entries={entries}
-          log={log}
-          timing={!!running}
-          onEdit={setEditing}
-        />
+        <EntryList entries={entries} log={log} onEdit={setEditing} />
       )}
       {editing && log && (
         <EntryDialog

@@ -1,39 +1,38 @@
 import { X } from "lucide-react";
+import type { Project } from "document-models/timetracking-workspace";
 import { useState } from "react";
 import { ProjectPicker } from "../components/pickers.js";
 import { TimeHeader } from "../components/time-header.js";
-import { Dot, Stepper } from "../components/ui.js";
+import { Dot, DraftInput, Stepper } from "../components/ui.js";
 import { formatPeriod, getWeek, isToday, step } from "../lib/calendar/time.js";
 import { NEUTRAL } from "../lib/colors.js";
-import { useMyTime, useWorkspace } from "../lib/space.js";
+import { useMyTime, useProjectOf } from "../lib/space.js";
 import { formatDuration, localDayKey, parseDuration } from "../lib/time.js";
-import { linesOf, setCell, type Cell } from "../lib/timesheet.js";
+import { cellChange, linesOf, type Cell } from "../lib/timesheet.js";
 import { toast } from "../lib/toast.js";
 
 /** A person's week, typed in as hours per project and day. */
 export default function TimesheetPage() {
   const { entries, log } = useMyTime();
-  const { projects } = useWorkspace();
+  const projectOf = useProjectOf();
   const [date, setDate] = useState(() => new Date());
   const [added, setAdded] = useState<string[]>([]);
   const week = getWeek(date);
-  const lines = linesOf(entries, week, added);
+  const lines = linesOf(entries, week, added)
+    .map((line) => {
+      const project = projectOf(line);
+      return { ...line, project, name: project?.name ?? "No project" };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
 
-  const save = (projectId: string, cell: Cell, seconds: number) => {
-    const project = projects.find((p) => p.id === projectId);
-    if (log)
-      void setCell(
-        log,
-        cell,
-        seconds,
-        {
-          description: "",
-          projectId: projectId || null,
-          billable: project?.billable ?? false,
-          tags: [],
-        },
-        entries,
-      );
+  const save = (project: Project | undefined, day: Date, seconds: number) => {
+    const what = {
+      description: "",
+      projectId: project?.id ?? null,
+      billable: project?.billable ?? false,
+      tags: [],
+    };
+    return log?.change((held) => cellChange(held, day, what, seconds));
   };
 
   return (
@@ -76,9 +75,7 @@ export default function TimesheetPage() {
             </tr>
           </thead>
           <tbody>
-            {lines.map(({ projectId, cells, seconds }) => {
-              const project = projects.find((p) => p.id === projectId);
-              const name = project?.name ?? "No project";
+            {lines.map(({ projectId, project, name, cells, seconds }) => {
               return (
                 <tr key={projectId}>
                   <td>
@@ -93,7 +90,7 @@ export default function TimesheetPage() {
                         name={`${name} on ${cell.day.toDateString()}`}
                         cell={cell}
                         disabled={!log}
-                        onSave={(typed) => save(projectId, cell, typed)}
+                        onSave={(typed) => save(project, cell.day, typed)}
                       />
                     </td>
                   ))}
@@ -172,14 +169,11 @@ function CellField({
   name: string;
   cell: Cell;
   disabled: boolean;
-  onSave: (seconds: number) => void;
+  onSave: (seconds: number) => Promise<unknown> | undefined;
 }) {
   const several = entries.length > 1;
-  const shown = seconds ? formatDuration(seconds) : "";
   return (
-    <input
-      // Written anew when the entries change it.
-      key={shown}
+    <DraftInput
       className="tt-input w-20 px-1! text-center tabular-nums read-only:border-transparent! read-only:bg-tt-hover!"
       aria-label={name}
       title={
@@ -189,18 +183,10 @@ function CellField({
       }
       readOnly={several || disabled}
       placeholder="–"
-      defaultValue={shown}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") event.currentTarget.value = shown;
-        if (event.key === "Enter" || event.key === "Escape")
-          event.currentTarget.blur();
-      }}
-      onBlur={(event) => {
-        const text = event.target.value.trim();
-        if (text === shown) return;
+      value={seconds ? formatDuration(seconds) : ""}
+      onSave={(text) => {
         const typed = text ? parseDuration(text) : 0;
         if (typed !== null && typed <= 86_400) return onSave(typed);
-        event.target.value = shown;
         toast("Write the time like 1:30, 1.5 or 90m, up to 24 hours.", {
           kind: "error",
         });

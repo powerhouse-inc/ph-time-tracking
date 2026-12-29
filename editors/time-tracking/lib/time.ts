@@ -49,6 +49,10 @@ export const formatTimeOfDay = (iso: string): string =>
 export const localDayKey = (day: Date = new Date()): string =>
   `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
 
+/** The day something started on, in the person's own time zone. */
+export const dayOf = ({ start }: Pick<Span, "start">): string =>
+  localDayKey(new Date(start));
+
 export const dayFromKey = (key: string): Date => new Date(`${key}T00:00:00`);
 
 /** "Today", "Yesterday", or "Mon, Dec 28"; with its year when that is another one. */

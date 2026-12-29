@@ -7,13 +7,14 @@ import { ProjectBar } from "../components/project-bar.js";
 import { TimeHeader } from "../components/time-header.js";
 import { Segments, Stepper } from "../components/ui.js";
 import {
+  atMinutes,
   formatPeriod,
   getWeek,
   step,
   type CalendarView,
 } from "../lib/calendar/time.js";
 import { useMyTime } from "../lib/space.js";
-import type { Span } from "../lib/time.js";
+import { addDays, type Span } from "../lib/time.js";
 import { toast } from "../lib/toast.js";
 import { useNow } from "../lib/use-now.js";
 
@@ -31,7 +32,10 @@ export default function CalendarPage() {
   const [date, setDate] = useState(() => new Date());
   const [editing, setEditing] = useState<{ entry?: TimeEntry; span?: Span }>();
 
-  const days = view === "week" ? getWeek(date) : [date];
+  const days = useMemo(
+    () => (view === "week" ? getWeek(date) : [date]),
+    [view, date],
+  );
   // The line of the present and a running entry move with the clock.
   const now = useNow(30_000);
   const shown = useMemo<readonly TimeEntry[]>(() => {
@@ -39,6 +43,15 @@ export default function CalendarPage() {
     const end = new Date(Math.max(now, Date.parse(running.start)));
     return [...entries, { ...running, end: end.toISOString() }];
   }, [entries, running, now]);
+
+  // Dragging lays the days out anew at every step: years of entries would slow it.
+  const inSight = useMemo(() => {
+    const from = atMinutes(days[0]!, 0);
+    const to = addDays(atMinutes(days.at(-1)!, 0), 1);
+    return shown.filter(
+      ({ start, end }) => new Date(start) < to && new Date(end) > from,
+    );
+  }, [shown, days]);
 
   const open = (entry: TimeEntry) => {
     if (entry.id === running?.id)
@@ -72,7 +85,7 @@ export default function CalendarPage() {
         />
       </TimeHeader>
       <div className="tt-card flex min-h-0 flex-1 flex-col overflow-hidden">
-        {view !== "month" && <ProjectBar days={days} entries={shown} />}
+        {view !== "month" && <ProjectBar days={days} entries={inSight} />}
         <div className="min-h-0 flex-1">
           {view === "month" ? (
             <MonthGrid
@@ -88,7 +101,7 @@ export default function CalendarPage() {
             <TimeGrid
               key={view}
               days={days}
-              entries={shown}
+              entries={inSight}
               runningId={running?.id}
               now={now}
               onOpen={open}

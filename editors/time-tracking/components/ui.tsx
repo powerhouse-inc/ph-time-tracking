@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
-import type { ReactNode } from "react";
+import type { InputHTMLAttributes, ReactNode } from "react";
 import { colorFor } from "../lib/colors.js";
+import { useDraft } from "../lib/use-draft.js";
 
 /** A person's first letter on a colour of their own. */
 export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
@@ -189,10 +190,33 @@ export function ArchivedSwitch({
   );
 }
 
-/**
- * A text that is changed in place: Enter or leaving it saves, Escape puts the
- * old one back. It follows changes others make while nobody types in it.
- */
+/** A field that is saved when it is left: Enter does so, too, and Escape puts the old text back. */
+export function DraftInput({
+  value,
+  onSave,
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "value"> & {
+  value: string;
+  onSave: Parameters<typeof useDraft>[1];
+}) {
+  const draft = useDraft(value, onSave);
+  return (
+    <input
+      {...rest}
+      value={draft.text}
+      onChange={(event) => draft.type(event.target.value)}
+      onBlur={(event) => draft.save(event.target.value)}
+      onKeyDown={(event) => {
+        // Leaving it saves what it holds by then.
+        if (event.key === "Escape") event.currentTarget.value = value;
+        if (event.key === "Enter" || event.key === "Escape")
+          event.currentTarget.blur();
+      }}
+    />
+  );
+}
+
+/** A text that is changed in place. */
 export function InlineText({
   value,
   label,
@@ -204,31 +228,20 @@ export function InlineText({
   value: string;
   /** What the text is, for a screen reader. */
   label: string;
-  onSave: (value: string) => unknown;
+  onSave: (value: string) => ReturnType<Parameters<typeof useDraft>[1]>;
   className?: string;
   /** An emptied text goes back to what it was. */
   required?: boolean;
   placeholder?: string;
 }) {
   return (
-    <input
-      key={value}
+    <DraftInput
       aria-label={label}
       title={value || label}
       placeholder={placeholder}
-      defaultValue={value}
       className={`tt-inline ${className}`}
-      onBlur={(event) => {
-        const next = event.target.value.trim();
-        if (next === value) return;
-        if (required && !next) event.target.value = value;
-        else void onSave(next);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") event.currentTarget.value = value;
-        if (event.key === "Enter" || event.key === "Escape")
-          event.currentTarget.blur();
-      }}
+      value={value}
+      onSave={(next) => (required && !next ? undefined : onSave(next))}
     />
   );
 }

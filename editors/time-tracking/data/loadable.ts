@@ -27,32 +27,17 @@ export interface RecordSource {
   getBatch?(ids: string[]): Promise<unknown>;
 }
 
-export interface Loadable {
-  /** The records the server handed over, in the order asked. */
-  ok: readonly string[];
-  /** The records it refused. */
-  refused: readonly string[];
-}
-
-export interface LoadableOptions {
-  /** Told which records were left out, once per set of records asked about. */
-  onRefused?: (ids: readonly string[]) => void;
-  /** How many sets of answers to keep for each document cache. */
-  limit?: number;
-}
-
+/** How many sets of answers are kept for each document cache. */
 const LIMIT = 50;
 
-export function createLoadableChecks({
-  onRefused,
-  limit = LIMIT,
-}: LoadableOptions = {}) {
-  const byCache = new WeakMap<RecordSource, Map<string, Promise<Loadable>>>();
+export function createLoadableChecks() {
+  const byCache = new WeakMap<RecordSource, Map<string, Promise<string[]>>>();
 
+  /** The records the server hands over, in the order asked. */
   return function check(
     cache: RecordSource,
     ids: readonly string[],
-  ): Promise<Loadable> {
+  ): Promise<string[]> {
     let answers = byCache.get(cache);
     if (!answers) {
       answers = new Map();
@@ -71,15 +56,10 @@ export function createLoadableChecks({
           ids.map((id) => Promise.resolve().then(() => cache.get(id))),
         ),
       )
-      .then((results) => {
-        const ok = ids.filter((_, i) => results[i]?.status === "fulfilled");
-        const refused = ids.filter(
-          (_, i) => results[i]?.status !== "fulfilled",
-        );
-        if (refused.length > 0) onRefused?.(refused);
-        return { ok, refused };
-      });
-    if (answers.size >= limit) {
+      .then((results) =>
+        ids.filter((_, i) => results[i]?.status === "fulfilled"),
+      );
+    if (answers.size >= LIMIT) {
       const oldest = answers.keys().next();
       if (!oldest.done) answers.delete(oldest.value);
     }

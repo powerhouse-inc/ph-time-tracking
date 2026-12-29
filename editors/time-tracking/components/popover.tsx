@@ -42,14 +42,12 @@ export function Popover({
         id={id}
         popover="auto"
         className="tt-popover"
+        // At once, as onToggle comes late: the click that closed it may be on Save.
         onBeforeToggle={(event) => {
           if (event.newState === "open") onOpen?.();
+          else onClose?.();
         }}
-        onToggle={(event) => {
-          const opened = event.newState === "open";
-          setOpen(opened);
-          if (!opened) onClose?.();
-        }}
+        onToggle={(event) => setOpen(event.newState === "open")}
       >
         {open && children(() => document.getElementById(id)?.hidePopover())}
       </div>

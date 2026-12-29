@@ -1,10 +1,6 @@
 import type { Action, PHDocument } from "document-model";
 import { describe, expect, it, vi } from "vitest";
-import {
-  createLiveDrive,
-  rejectedActions,
-  type DriveSource,
-} from "./live-drive.js";
+import { createLiveDrive, refusalOf, type DriveSource } from "./live-drive.js";
 
 type Node = {
   id: string;
@@ -295,7 +291,7 @@ describe("a drive's live copy", () => {
     expect(live.getSnapshot().error).toBe("timeout");
   });
 
-  it("takes a write's result in at once and reports what was rejected", async () => {
+  it("takes a write's result in at once and tells what was refused", async () => {
     const { source } = server([file("a")], { a: 1 });
     const live = createLiveDrive("drive", source);
     await live.refresh();
@@ -316,14 +312,7 @@ describe("a drive's live copy", () => {
         ],
       }),
     );
-    const { rejected } = await live.write("a", [action]);
-    expect(rejected[0]).toMatchObject({
-      message: "Name required",
-      documentId: "a",
-      actionId: "act-1",
-      scope: "global",
-      kind: "reducer-error",
-    });
+    await expect(live.write("a", [action])).rejects.toThrow("Name required");
     expect(live.getSnapshot().byId.get("a")?.header.revision).toEqual({
       global: 2,
     });
@@ -447,41 +436,28 @@ describe("a drive's live copy", () => {
   });
 });
 
-describe("rejectedActions", () => {
-  it("names only the asked actions that carry an error", () => {
+describe("refusalOf", () => {
+  it("is of the asked actions only", () => {
     const d = doc("a", 3, {
       ops: [
         { index: 0, action: { id: "mine-ok", type: "A" } },
-        { index: 1, error: "nope", action: { id: "mine-bad", type: "B" } },
-        { index: 2, error: "other", action: { id: "not-mine", type: "C" } },
+        { index: 1, error: "other", action: { id: "not-mine", type: "C" } },
+        { index: 2, error: "nope", action: { id: "mine-bad", type: "B" } },
       ],
     });
-    const asked = [
-      { id: "mine-ok" },
-      { id: "mine-bad" },
-    ] as unknown as Action[];
-    expect(rejectedActions(d, asked).map((e) => e.actionId)).toEqual([
-      "mine-bad",
-    ]);
+    const asked = (...ids: string[]) =>
+      refusalOf(d, ids.map((id) => ({ id })) as unknown as Action[])?.message;
+    expect(asked("mine-ok", "mine-bad")).toBe("nope");
+    expect(asked("mine-ok")).toBeUndefined();
   });
 
-  it("skips a scope whose operations are missing", () => {
-    const d = {
-      header: { id: "a" },
-      operations: {
-        global: null,
-        local: [{ index: 0, error: "x", action: { id: "q", type: "Q" } }],
-      },
-    } as unknown as PHDocument;
-    expect(
-      rejectedActions(d, [{ id: "q" }] as unknown as Action[]).map(
-        (e) => e.scope,
-      ),
-    ).toEqual(["local"]);
-  });
-
-  it("reads a document without operations as nothing rejected", () => {
+  it("reads a document without operations, or a scope without them", () => {
     const d = { header: { id: "a" } } as unknown as PHDocument;
-    expect(rejectedActions(d, [])).toEqual([]);
+    expect(refusalOf(d, [])).toBeUndefined();
+    const half = {
+      ...d,
+      operations: { global: null },
+    } as unknown as PHDocument;
+    expect(refusalOf(half, [])).toBeUndefined();
   });
 });

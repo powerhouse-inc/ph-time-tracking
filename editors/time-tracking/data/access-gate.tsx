@@ -1,8 +1,12 @@
-import { RenownAuthButton, useUser } from "@powerhousedao/reactor-browser";
+import {
+  RenownAuthButton,
+  useSwitchboards,
+  useUser,
+} from "@powerhousedao/reactor-browser";
 import { useEffect, useState, type ReactNode } from "react";
 import { probeDrive } from "./access-api.js";
 import { gateVerdict, type Verdict } from "./access.js";
-import { useDriveSwitchboard } from "./drive-home.js";
+import { homeOf } from "./drive-home.js";
 
 /**
  * Says why the space won't open instead of showing an empty app: signed out,
@@ -16,22 +20,24 @@ export function AccessGate({
   driveId: string;
   children: ReactNode;
 }) {
-  const base = useDriveSwitchboard(driveId);
+  const directory = useSwitchboards();
   const me = useUser()?.address;
   const [answer, setAnswer] = useState<{ key: string; verdict: Verdict }>();
   const [copied, setCopied] = useState(false);
   const key = `${driveId}\n${me ?? ""}`;
 
   useEffect(() => {
-    if (!base) return;
     let current = true;
-    void probeDrive(base, driveId).then((probe) => {
+    void (async () => {
+      const home = await homeOf(directory, driveId);
+      if (home.kind !== "server") return;
+      const probe = await probeDrive(home.base, driveId);
       if (current) setAnswer({ key, verdict: gateVerdict(probe, me) });
-    });
+    })();
     return () => {
       current = false;
     };
-  }, [base, driveId, key, me]);
+  }, [directory, driveId, key, me]);
 
   const verdict = answer?.key === key ? answer.verdict : undefined;
   if (verdict?.kind === "anonymous")

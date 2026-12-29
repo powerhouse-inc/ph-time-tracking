@@ -4,6 +4,8 @@ import type { Action, PHDocument } from "document-model";
 export interface Connection {
   /** The drive's documents as they are now, not as a view last showed them. */
   documents: () => Promise<readonly PHDocument[]>;
+  /** The drive's documents as this page last heard of them, with its own changes. */
+  held: () => readonly PHDocument[];
   /** Changes a document; throws with the reason when a change is refused. */
   write: (id: string, actions: readonly Action[]) => Promise<void>;
   /** Creates a document in the drive; returns its id. */

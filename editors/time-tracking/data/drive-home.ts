@@ -1,58 +1,40 @@
-import { useSwitchboards } from "@powerhousedao/reactor-browser";
-import { useEffect, useState } from "react";
+import type { useSwitchboards } from "@powerhousedao/reactor-browser";
 
 /** Where a drive is kept, as the host's directory places it. */
 export type DriveHome =
   /** On a server: `base` is its address. */
   | { kind: "server"; base: string }
-  /** Only in this browser. */
-  | { kind: "here" }
-  /** The directory could not be asked. */
-  | { kind: "unknown" };
+  /** Only in this browser, or the directory could not say. */
+  | { kind: "here" };
 
 type Directory = ReturnType<typeof useSwitchboards>;
 
-/** Asks the host's directory where a drive is kept. */
-export async function placeDrive(
+const homes = new WeakMap<object, Map<string, Promise<DriveHome>>>();
+const NO_DIRECTORY = {};
+
+/** Asks where a drive is kept, once per directory and drive, so `use` meets the same promise on every render. */
+export function homeOf(
   directory: Directory,
   driveId: string,
-  signal?: AbortSignal,
 ): Promise<DriveHome> {
-  if (!directory) return { kind: "unknown" };
-  try {
-    const entry = await directory.locate(driveId, signal);
-    return entry ? { kind: "server", base: entry.base } : { kind: "here" };
-  } catch {
-    return { kind: "unknown" };
-  }
+  const key = directory ?? NO_DIRECTORY;
+  let byDrive = homes.get(key);
+  if (!byDrive) homes.set(key, (byDrive = new Map()));
+  const known = byDrive.get(driveId);
+  if (known) return known;
+  const asked = place(directory, driveId);
+  byDrive.set(driveId, asked);
+  return asked;
 }
 
-/** Where this drive is kept, or undefined while it is being looked up. */
-export function useDriveHome(
-  driveId: string | undefined,
-): DriveHome | undefined {
-  const directory = useSwitchboards();
-  const [found, setFound] = useState<{ driveId: string; home: DriveHome }>();
-  useEffect(() => {
-    if (!driveId) return;
-    const ask = new AbortController();
-    void placeDrive(directory, driveId, ask.signal).then((home) => {
-      if (!ask.signal.aborted) setFound({ driveId, home });
-    });
-    return () => ask.abort();
-  }, [directory, driveId]);
-  return driveId && found?.driveId === driveId ? found.home : undefined;
-}
+/** Has the directory asked again the next time: a drive without a server may get one. */
+export const forgetHome = (directory: Directory, driveId: string) =>
+  homes.get(directory ?? NO_DIRECTORY)?.delete(driveId);
 
-/**
- * The address of the server that holds this drive, as the host's directory
- * places it ("" for the page's own origin when it can't), or undefined while
- * it is being looked up. The same lookup the chat uses for its service.
- */
-export function useDriveSwitchboard(
-  driveId: string | undefined,
-): string | undefined {
-  const home = useDriveHome(driveId);
-  if (home === undefined) return undefined;
-  return home.kind === "server" ? home.base : "";
+async function place(
+  directory: Directory,
+  driveId: string,
+): Promise<DriveHome> {
+  const entry = await directory?.locate(driveId).catch(() => undefined);
+  return entry ? { kind: "server", base: entry.base } : { kind: "here" };
 }
