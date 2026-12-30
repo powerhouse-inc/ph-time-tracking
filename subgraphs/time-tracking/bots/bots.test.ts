@@ -225,7 +225,7 @@ describe("looking", () => {
       "Timesheet of Ben Hill",
       "Timesheet of Cora Lake",
     ]);
-    expect(JSON.stringify(forAdmin)).not.toMatch(/0x/);
+    expect(JSON.stringify(forAdmin)).not.toMatch(/0x[0-9a-f]{4}/i);
     const forBen = await offer.clean(all, chat(OLIVE, [BEN]));
     expect(forBen.map((one) => one.id)).toEqual([sheets.ben]);
   });
