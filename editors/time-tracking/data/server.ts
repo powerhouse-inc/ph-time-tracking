@@ -23,11 +23,72 @@ import { documentModels } from "../../../document-models/document-models.js";
  */
 const clients = new Map<string, GraphQLReactorClient>();
 
+/**
+ * Before each change the client downloads the whole document, only to note
+ * which version the change was made on. The copy this page got last tells that
+ * too, and the server checks every change and the right to it either way.
+ */
+class ServerClient extends GraphQLReactorClient {
+  private readonly latest = new Map<string, PHDocument>();
+
+  private keep<T extends PHDocument>(document: T): T {
+    const operations = Object.fromEntries(
+      Object.keys(document.operations).map((scope) => [scope, []]),
+    );
+    this.latest.set(document.header.id, { ...document, operations });
+    return document;
+  }
+
+  override async get<T extends PHDocument>(
+    ...asked: Parameters<GraphQLReactorClient["get"]>
+  ): Promise<T> {
+    return this.keep(await super.get<T>(...asked));
+  }
+
+  override async getMany<T extends PHDocument>(
+    ...asked: Parameters<GraphQLReactorClient["getMany"]>
+  ): Promise<T[]> {
+    const documents = await super.getMany<T>(...asked);
+    return documents.map((document) => this.keep(document));
+  }
+
+  override async execute<T extends PHDocument>(
+    ...asked: Parameters<GraphQLReactorClient["execute"]>
+  ): Promise<T> {
+    const [id, branch, actions, signal] = asked;
+    const held = this.latest.get(id);
+    if (!held) return this.keep(await super.execute<T>(...asked));
+    const client = Object.assign(Object.create(this) as this, {
+      get: () => Promise.resolve(held),
+    });
+    const document = this.keep(
+      (await super.execute.call(client, ...asked)) as T,
+    );
+    const told = Object.values(document.operations).flatMap(
+      (operations) => operations?.map(({ action }) => action.id) ?? [],
+    );
+    if (actions.every((action) => told.includes(action.id))) return document;
+    // The server was set back behind the copy: its answer leaves out whether it refused.
+    const { results } = await this.getOperations(
+      id,
+      { branch, scopes: [...new Set(actions.map(({ scope }) => scope))] },
+      undefined,
+      undefined,
+      signal,
+    );
+    const operations = Object.groupBy(results, ({ action }) => action.scope);
+    return {
+      ...document,
+      operations: { ...document.operations, ...operations },
+    };
+  }
+}
+
 /** The server's client, signed with the person's Renown identity. */
 export function serverClient(base: string): GraphQLReactorClient {
   let client = clients.get(base);
   if (!client) {
-    client = new GraphQLReactorClient({
+    client = new ServerClient({
       url: `${base}/graphql`,
       tokenProvider: ambientRenownTokenProvider,
       signer: ambientRenownSigner,
