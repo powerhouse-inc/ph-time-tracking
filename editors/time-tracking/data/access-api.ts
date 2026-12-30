@@ -96,7 +96,7 @@ export async function readRevisions(
 ): Promise<Map<string, Record<string, number>>> {
   const reply = await post(
     `${base}/graphql`,
-    `query Revisions(${ids.map((_, i) => `$i${i}: String!").join(", `)}) { ${ids
+    `query Revisions(${ids.map((_, i) => `$i${i}: String!`).join(", ")}) { ${ids
       .map(
         (_, i) =>
           `d${i}: document(idOrSlug: $i${i}) { document { revisionsList { scope revision } } }`,

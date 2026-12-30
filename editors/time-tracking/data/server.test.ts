@@ -1,3 +1,4 @@
+import { parse } from "graphql";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createLiveDrive } from "./live-drive.js";
 
@@ -47,12 +48,23 @@ const stored = (id: string) => ({
   },
 });
 
-/** Answers as a Switchboard does: a document it refuses leaves its place empty. */
+/**
+ * Answers as a Switchboard does: a query it can't read gets a 400, and a
+ * document it refuses leaves its place empty.
+ */
 function answer(_: unknown, init: RequestInit) {
   const { query, variables } = JSON.parse(init.body as string) as {
     query: string;
     variables: Record<string, string>;
   };
+  try {
+    parse(query);
+  } catch (error) {
+    const errors = [{ message: (error as Error).message }];
+    return Promise.resolve(
+      new Response(JSON.stringify({ errors }), { status: 400 }),
+    );
+  }
   const name = /(?:query|mutation) (\w+)/.exec(query)![1]!;
   const ids = Object.entries(variables).filter(([key]) => /^i/.test(key));
   asked.push(`${name} ${ids.length}`);
