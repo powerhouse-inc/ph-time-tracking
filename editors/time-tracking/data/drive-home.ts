@@ -1,3 +1,4 @@
+import { isMoving } from "../from-server.js";
 import type { useSwitchboards } from "@powerhousedao/reactor-browser";
 
 /** Where a drive is kept, as the host's directory places it. */
@@ -31,10 +32,19 @@ export function homeOf(
 export const forgetHome = (directory: Directory, driveId: string) =>
   homes.get(directory ?? NO_DIRECTORY)?.delete(driveId);
 
+const ASK_AGAIN_MS = 100;
+const MOST_ASKED = 100;
+
 async function place(
   directory: Directory,
   driveId: string,
 ): Promise<DriveHome> {
-  const entry = await directory?.locate(driveId).catch(() => undefined);
-  return entry ? { kind: "server", base: entry.base } : { kind: "here" };
+  for (let asked = 1; ; asked++) {
+    const wasMoving = isMoving(driveId);
+    const entry = await directory?.locate(driveId).catch(() => undefined);
+    if (entry) return { kind: "server", base: entry.base };
+    if (asked >= MOST_ASKED || !(wasMoving || isMoving(driveId)))
+      return { kind: "here" };
+    await new Promise((resolve) => setTimeout(resolve, ASK_AGAIN_MS));
+  }
 }

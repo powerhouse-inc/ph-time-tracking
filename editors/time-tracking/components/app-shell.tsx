@@ -54,7 +54,7 @@ export function AppShell() {
 }
 
 function Unread() {
-  const { readAgain } = useDriveReading();
+  const { readAgain, unsaved } = useDriveReading();
   const [busy, run] = useBusy();
   return (
     <Notice title="Your time didn’t load">
@@ -62,6 +62,7 @@ function Unread() {
         The server doesn’t answer. Nothing is lost: what was saved is on the
         server.
       </p>
+      {unsaved && <p>{UNSAVED}</p>}
       <button
         type="button"
         className="tt-btn-primary"
@@ -140,15 +141,20 @@ function Frame() {
   );
 }
 
+const UNSAVED =
+  "The server doesn’t answer. Your last changes aren’t saved yet. They are kept on this device and sent as soon as it answers again.";
+
 function Banner() {
-  const { failed } = useDriveReading();
+  const { failed, unsaved } = useDriveReading();
   const writable = useDriveWritable();
-  if (!failed && writable) return null;
+  if (!failed && !unsaved && writable) return null;
   return (
     <p role="status" className="tt-banner">
-      {failed
-        ? "The server doesn’t answer. You see what was last loaded; the app keeps trying."
-        : "You can look at this space, but not change it. An admin of the space can give you that right."}
+      {unsaved
+        ? UNSAVED
+        : failed
+          ? "The server doesn’t answer. You see what was last loaded; the app keeps trying."
+          : "You can look at this space, but not change it. An admin of the space can give you that right."}
     </p>
   );
 }

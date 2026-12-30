@@ -90,3 +90,49 @@ export function mayChange(answer: Answer): boolean | undefined {
 /** What a view-only member is told when they try to change something. */
 export const VIEW_ONLY =
   "You can view this space but not change it. Ask an admin of the space for access to edit.";
+
+/** Said by the document itself: it did not take a change. */
+export class Refused extends Error {}
+/** The server could not be reached. */
+export class NoAnswer extends Error {}
+
+interface Failure {
+  response?: GraphQLBody & { status: number };
+  cause?: unknown;
+}
+
+const isSignIn = /not signed in|authentication required/i;
+
+/**
+ * Whether the server read a change and said no. Anything else may have been the
+ * way there, or a session that ended: the same change can still go through.
+ */
+export function wasRefused(error: unknown): error is Error {
+  if (error instanceof Refused) return true;
+  const { response } = (error ?? {}) as Failure;
+  const first = response?.errors?.[0];
+  if (!first || response.status === 401 || response.status >= 500) return false;
+  const code = first.extensions?.code ?? "";
+  return code !== "UNAUTHENTICATED" && !isSignIn.test(first.message ?? "");
+}
+
+const isLost = /^(TypeError|SyntaxError|TimeoutError|AbortError|NetworkError)$/;
+
+/** Whether no answer came at all: a lost connection, or a server that is down. */
+export function isUnanswered(error: unknown): boolean {
+  const { response, cause } = (error ?? {}) as Failure;
+  if (response) return response.status >= 500;
+  if (error instanceof NoAnswer) return true;
+  if (isLost.test((error as Error | undefined)?.name ?? "")) return true;
+  return cause !== undefined && isUnanswered(cause);
+}
+
+const NO_CONNECTION =
+  "No connection. This isn’t saved yet: try again when you are back online.";
+
+/** Why a change failed, in words for the person. */
+export const reasonOf = (error: unknown): string =>
+  isUnanswered(error)
+    ? NO_CONNECTION
+    : ((error as Failure | undefined)?.response?.errors?.[0]?.message ??
+      (error instanceof Error ? error.message : String(error)));

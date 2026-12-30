@@ -9,6 +9,7 @@ import {
   type Project,
   type Role,
 } from "document-models/timetracking-workspace";
+import { reasonOf } from "../data/access.js";
 import { connection } from "../data/connection.js";
 import { sameAddress } from "./address.js";
 import type { ImportPlan } from "./import.js";
@@ -21,6 +22,10 @@ import type { Span } from "./time.js";
  */
 export class ChangeRefused extends Error {}
 
+const refuse = (cause: unknown): never => {
+  throw new ChangeRefused(reasonOf(cause), { cause });
+};
+
 let last: Promise<unknown> = Promise.resolve();
 /**
  * Runs changes one after the other. Leaving a field saves it and the click that
@@ -30,10 +35,7 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   const done = last
     .catch(() => undefined)
     .then(work)
-    .catch((cause: unknown) => {
-      const message = cause instanceof Error ? cause.message : String(cause);
-      throw new ChangeRefused(message, { cause });
-    });
+    .catch(refuse);
   last = done;
   return done;
 }
@@ -114,28 +116,46 @@ const putOn = (id: string, what: Details, { start, end }: Span) =>
 export const newEntry = (what: Details, span: Span) =>
   putOn(randomId(), what, span);
 
+/** Two clicks within this time are one. */
+const DOUBLE_CLICK_MS = 500;
+
 /** How one person's hours are changed. */
 export function timeLog(owner: Person, sheetId: string | undefined) {
+  const planned = (id: string, plan: (held: Held) => Action[]) =>
+    plan(readSheets(connection().held()).find((s) => s.id === id) ?? EMPTY);
   /**
-   * Changes the sheet by what is in it when the change is its turn: a view may
-   * not show yet what the one before did.
+   * Changes the sheet by what is in it with all changes before: a view may not
+   * show yet what the last one did. On a server it shows at once and goes out
+   * in its order; the first entry has to wait for its sheet to be made.
    */
-  const change = (plan: (held: Held) => Action[]) =>
-    inTurn(async () => {
+  const change = async (plan: (held: Held) => Action[]): Promise<void> => {
+    const { keep } = connection();
+    if (keep && sheetId) {
+      const actions = planned(sheetId, plan);
+      if (actions.length > 0) await keep(sheetId, actions).catch(refuse);
+      return;
+    }
+    await inTurn(async () => {
       const id = sheetId ?? (await sheetOf(owner));
-      const held = readSheets(connection().held()).find((s) => s.id === id);
-      const actions = plan(held ?? EMPTY);
-      if (actions.length > 0) await connection().write(id, actions);
+      const actions = planned(id, plan);
+      const { keep: put = connection().write } = connection();
+      if (actions.length > 0) await put(id, actions);
     });
+  };
   return {
     change,
     /** Starts the timer; one that runs is stopped and kept. */
     start: (what: Details) => {
       const at = now();
-      return change(({ running }) => [
-        ...(running ? [sheet.stopTimer({ end: at })] : []),
-        sheet.startTimer({ id: randomId(), start: at, ...details(what) }),
-      ]);
+      return change(({ running }) => {
+        const since = running && Date.parse(at) - Date.parse(running.start);
+        if (typeof since === "number" && Math.abs(since) < DOUBLE_CLICK_MS)
+          return [];
+        return [
+          ...(running ? [sheet.stopTimer({ end: at })] : []),
+          sheet.startTimer({ id: randomId(), start: at, ...details(what) }),
+        ];
+      });
     },
     changeRunning: (patch: Partial<Details>) =>
       change(() => [

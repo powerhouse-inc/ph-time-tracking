@@ -29,6 +29,8 @@ import { keepCurrent } from "./keep-current.js";
 import { createLiveDrive, type LiveDrive } from "./live-drive.js";
 import { createLoadableChecks } from "./loadable.js";
 import { createOnServer, serverDriveSource, startLiveFeed } from "./server.js";
+import { createUnsent, type Unsent } from "./unsent.js";
+import { toast } from "../lib/toast.js";
 
 /**
  * Where the open drive's documents come from.
@@ -45,6 +47,7 @@ type Backend =
       base: string;
       driveId: string;
       live: LiveDrive;
+      unsent: Unsent;
       ready: Promise<void>;
     }
   | { kind: "connect"; driveId: string };
@@ -52,6 +55,8 @@ type Backend =
 interface DriveData {
   backend: Backend;
   mayChange: boolean | undefined;
+  /** Of a drive that is only in this browser. */
+  documents?: readonly PHDocument[];
 }
 
 const DriveContext = createContext<DriveData | undefined>(undefined);
@@ -69,8 +74,18 @@ function serverBackend(base: string, driveId: string, me: string) {
   const key = `${base}\n${driveId}\n${me}`;
   let backend = lives.get(key);
   if (!backend) {
-    const live = createLiveDrive(driveId, serverDriveSource(base, driveId));
-    backend = { kind: "server", base, driveId, live, ready: live.refresh() };
+    const source = serverDriveSource(base, driveId);
+    const live: LiveDrive = createLiveDrive(driveId, source, (document) =>
+      unsent.shown(document),
+    );
+    const unsent: Unsent = createUnsent(
+      `ph-time-tracking unsent\n${key}`,
+      live,
+      source,
+      (message) => toast(message, { kind: "error" }),
+    );
+    const ready = live.refresh();
+    backend = { kind: "server", base, driveId, live, unsent, ready };
     lives.set(key, backend);
   }
   return backend;
@@ -79,34 +94,52 @@ function serverBackend(base: string, driveId: string, me: string) {
 /** The live copies that were on the screen before: they missed what changed while they weren't. */
 const opened = new WeakSet<LiveDrive>();
 
+/** How often what is kept is tried again, while somebody looks. */
+const TRY_AGAIN_MS = 10_000;
+
 /** Keeps a server drive's copy current: the change feed while visible, paused when hidden, and a slow safety net. */
 function useKeptCurrent(backend: Backend) {
   useEffect(() => {
     if (backend.kind !== "server") return;
-    const { base, driveId, live } = backend;
+    const { base, driveId, live, unsent } = backend;
     const left = opened.has(live);
     opened.add(live);
+    const refresh = () => {
+      void live.refresh();
+      void unsent.flush();
+    };
+    if (!document.hidden) void unsent.flush();
     return keepCurrent({
       left,
-      listen: ({ onEvent, onDown }) =>
-        startLiveFeed(base, driveId, live, {
-          onEvent,
-          onDown: (error) => {
-            onDown(error);
-            console.warn(
-              "Time Tracking: live updates paused; checking the server every minute.",
-              error,
-            );
-          },
-        }),
-      refresh: () => void live.refresh(),
+      listen: ({ onEvent, onDown }) => {
+        // It says when it is up, and never that it isn’t.
+        onDown(undefined);
+        return startLiveFeed(base, driveId, live, () => {
+          onEvent();
+          refresh();
+        });
+      },
+      refresh,
       visible: () => document.visibilityState === "visible",
       onVisibility: (listener) => {
         document.addEventListener("visibilitychange", listener);
         return () => document.removeEventListener("visibilitychange", listener);
       },
+      onOnline: (listener) => {
+        window.addEventListener("online", listener);
+        return () => window.removeEventListener("online", listener);
+      },
     });
   }, [backend]);
+  const unsent = backend.kind === "server" ? backend.unsent : undefined;
+  const { unsaved } = useSnapshot(backend) ?? {};
+  useEffect(() => {
+    if (!unsaved) return;
+    const timer = setInterval(() => {
+      if (!document.hidden) void unsent?.flush();
+    }, TRY_AGAIN_MS);
+    return () => clearInterval(timer);
+  }, [unsaved, unsent]);
 }
 
 /** Whether the person may change a server drive; undefined while the answer is unknown. */
@@ -160,7 +193,11 @@ export function DriveDataProvider({
     () => connect(connectionFor(backend, writable)),
     [backend, writable],
   );
-  return <DriveContext value={value}>{children}</DriveContext>;
+  return backend.kind === "server" ? (
+    <DriveContext value={value}>{children}</DriveContext>
+  ) : (
+    <ConnectDocuments drive={value}>{children}</ConnectDocuments>
+  );
 }
 
 function connectionFor(backend: Backend, writable: boolean): Connection {
@@ -168,17 +205,21 @@ function connectionFor(backend: Backend, writable: boolean): Connection {
     if (!writable) throw new Error(VIEW_ONLY);
   };
   if (backend.kind === "server") {
-    const { base, driveId, live, ready } = backend;
+    const { base, driveId, live, unsent, ready } = backend;
     return {
       documents: async () => {
         await ready;
-        await live.syncTree();
+        await live.readNewer();
         return live.getSnapshot().documents ?? [];
       },
       held: () => live.getSnapshot().documents ?? [],
       write: async (id, actions) => {
         guard();
-        await live.write(id, actions);
+        await unsent.during(id, actions, () => live.write(id, actions));
+      },
+      keep: async (id, actions) => {
+        guard();
+        await unsent.keep(id, actions);
       },
       create: async (name, type) => {
         guard();
@@ -211,53 +252,61 @@ function connectionFor(backend: Backend, writable: boolean): Connection {
 const connectDocuments: { current: readonly PHDocument[] } = { current: [] };
 const check = createLoadableChecks();
 
-function useConnectDocuments(enabled: boolean) {
+/** Only a drive in this browser is read through Connect: its hooks ask, too. */
+function ConnectDocuments({
+  drive,
+  children,
+}: {
+  drive: DriveData;
+  children: ReactNode;
+}) {
   const nodes = useNodesInSelectedDrive();
   const cache = useDocumentCache();
   const listed = useMemo(
-    () =>
-      enabled
-        ? nodes?.filter((node) => node.kind === "file").map((node) => node.id)
-        : undefined,
-    [nodes, enabled],
+    () => nodes?.filter((node) => node.kind === "file").map((node) => node.id),
+    [nodes],
   );
   const ids = useDeferredValue(listed);
   const loadable = ids?.length && cache ? use(check(cache, ids)) : undefined;
   const documents = useDocuments(loadable);
   useEffect(() => {
-    if (enabled) connectDocuments.current = documents ?? [];
-  }, [enabled, documents]);
-  return documents;
+    connectDocuments.current = documents ?? [];
+  }, [documents]);
+  const value = useMemo(() => ({ ...drive, documents }), [drive, documents]);
+  return <DriveContext value={value}>{children}</DriveContext>;
 }
 
 const noSubscribe = () => () => undefined;
 const nothing = () => undefined;
 const NONE: readonly PHDocument[] = [];
 
-/** The open drive's documents. Suspends while they first load, and stays live. */
-export function useDriveDocuments(): readonly PHDocument[] {
-  const { backend } = useDrive();
-  const server = backend.kind === "server" ? backend : undefined;
-  const snapshot = useSyncExternalStore(
-    server ? server.live.subscribe : noSubscribe,
-    server ? server.live.getSnapshot : nothing,
+/** What is known of a server drive; undefined for one that is only in this browser. */
+function useSnapshot(backend: Backend) {
+  const live = backend.kind === "server" ? backend.live : undefined;
+  return useSyncExternalStore(
+    live ? live.subscribe : noSubscribe,
+    live ? live.getSnapshot : nothing,
   );
-  const held = useConnectDocuments(!server);
-  if (!server) return held ?? NONE;
-  if (!snapshot || snapshot.status === "loading") use(server.ready);
+}
+
+/** The open drive’s documents. Suspends while they first load, and stays live. */
+export function useDriveDocuments(): readonly PHDocument[] {
+  const { backend, documents } = useDrive();
+  const snapshot = useSnapshot(backend);
+  if (backend.kind === "connect") return documents ?? NONE;
+  if (!snapshot || snapshot.status === "loading") use(backend.ready);
   return snapshot?.documents ?? NONE;
 }
 
-/** Whether the drive's documents could be read, and how to try again. */
+/** Whether the drive’s documents could be read, and how to try again. */
 export function useDriveReading() {
   const { backend } = useDrive();
   const server = backend.kind === "server" ? backend : undefined;
-  const snapshot = useSyncExternalStore(
-    server ? server.live.subscribe : noSubscribe,
-    server ? server.live.getSnapshot : nothing,
-  );
+  const snapshot = useSnapshot(backend);
   return {
     failed: !!snapshot?.error,
+    /** Whether changes of the person wait for the server to answer. */
+    unsaved: !!snapshot?.unsaved,
     /** Whether the drive's tree names a document of this type, readable or not. */
     lists: (documentType: string) =>
       !!snapshot?.nodes?.some((node) => node.documentType === documentType),
@@ -268,11 +317,7 @@ export function useDriveReading() {
 /** The drive on its server, with the picture Connect shows for it; undefined until it is read. */
 export function useServerDrive() {
   const { backend } = useDrive();
-  const server = backend.kind === "server" ? backend : undefined;
-  const drive = useSyncExternalStore(
-    server ? server.live.subscribe : noSubscribe,
-    server ? server.live.getSnapshot : nothing,
-  )?.drive;
+  const drive = useSnapshot(backend)?.drive;
   if (!drive) return undefined;
   const { icon } = (drive as DocumentDriveDocument).state.global;
   return { id: drive.header.id, icon };

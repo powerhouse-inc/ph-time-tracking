@@ -16,8 +16,9 @@
 export const FEED_DOWN_MS = 60_000;
 /**
  * How often the server is checked while visible and the change feed is up. The
- * feed reconnects by itself after a dropped network or a server restart and
- * says nothing of it, nor of the changes it missed: this is what finds them.
+ * feed reconnects by itself after a dropped network or a server restart, and
+ * says when it is up again but never that it is down: this is what finds the
+ * changes it missed without noticing.
  */
 export const SAFETY_NET_MS = 5 * 60_000;
 /** How long a hidden tab keeps its change feed open before disconnecting. */
@@ -35,6 +36,8 @@ export interface KeepCurrentDeps {
   left?: boolean;
   visible: () => boolean;
   onVisibility: (listener: () => void) => () => void;
+  /** Hears when the device has a network again. */
+  onOnline?: (listener: () => void) => () => void;
   now?: () => number;
   setInterval?: (fn: () => void, ms: number) => unknown;
   clearInterval?: (handle: unknown) => void;
@@ -48,6 +51,7 @@ export function keepCurrent({
   left = false,
   visible,
   onVisibility,
+  onOnline,
   now = Date.now,
   setInterval: scheduleInterval = (fn, ms) => globalThis.setInterval(fn, ms),
   clearInterval: cancelInterval = (h) =>
@@ -137,11 +141,20 @@ export function keepCurrent({
     }
   });
 
+  const stopOnline = onOnline?.(() => {
+    // The old feed may not have noticed yet that it is dead.
+    down = true;
+    if (!visible()) return;
+    openFeed();
+    read();
+  });
+
   return () => {
     disposed = true;
     cancelHide();
     stopPoll();
     stopVisibility();
+    stopOnline?.();
     closeFeed();
   };
 }

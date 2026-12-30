@@ -185,6 +185,42 @@ describe("keepCurrent", () => {
     h.stop();
   });
 
+  it("opens the feed anew and reads when the network is back, in a tab that is seen", () => {
+    vi.useFakeTimers();
+    let isVisible = true;
+    let online = () => undefined as void;
+    let turned = () => undefined as void;
+    const listen = vi.fn(() => () => undefined);
+    const refresh = vi.fn();
+    const stop = keepCurrent({
+      listen,
+      refresh,
+      visible: () => isVisible,
+      onVisibility: (fn) => {
+        turned = fn;
+        return () => undefined;
+      },
+      onOnline: (fn) => {
+        online = fn;
+        return () => undefined;
+      },
+    });
+    online();
+    expect(listen).toHaveBeenCalledTimes(2);
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    // Hidden: nothing until somebody looks, however soon that is.
+    isVisible = false;
+    turned();
+    online();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    isVisible = true;
+    turned();
+    expect(listen).toHaveBeenCalledTimes(3);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
   it("ignores visibility events and pending timers after dispose", () => {
     vi.useFakeTimers();
     let triggerVisibility: (() => void) | undefined;

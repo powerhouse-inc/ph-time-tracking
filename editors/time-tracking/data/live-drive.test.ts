@@ -46,6 +46,16 @@ function server(nodes: Node[], records: Record<string, number>) {
   const state = { drive: doc("drive", 1, { nodes }), records: { ...records } };
   const source: DriveSource = {
     getDrive: vi.fn(() => Promise.resolve(state.drive)),
+    revisions: vi.fn((ids: readonly string[]) => {
+      const all = {
+        ...state.records,
+        drive: state.drive.header.revision.global,
+      };
+      const known = ids.filter((id) => id in all);
+      return Promise.resolve(
+        new Map(known.map((id) => [id, { global: all[id as never] }])),
+      );
+    }),
     getMany: vi.fn((ids: readonly string[]) =>
       Promise.resolve(
         ids
@@ -103,6 +113,7 @@ describe("a drive's live copy", () => {
     getMany.mockImplementationOnce(
       () => new Promise<PHDocument[]>((resolve) => (answer = resolve)),
     );
+    Object.assign(state.records, { a: 2, b: 2 });
     const reading = live.refresh();
     await vi.waitFor(() => expect(getMany).toHaveBeenCalledTimes(2));
 
@@ -143,7 +154,7 @@ describe("a drive's live copy", () => {
     const { source } = server([file("a")], { a: 1 });
     const live = createLiveDrive("drive", source);
     await live.refresh();
-    (source.getDrive as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+    (source.revisions as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
       "offline",
     );
     await live.refresh();
@@ -161,7 +172,40 @@ describe("a drive's live copy", () => {
     void live.refresh();
     void live.refresh();
     await first;
-    await vi.waitFor(() => expect(source.getDrive).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(source.revisions).toHaveBeenCalled());
+    expect(source.getDrive).toHaveBeenCalledTimes(1);
+    expect(source.revisions).toHaveBeenCalledTimes(1);
+  });
+
+  it(`asks how far the records are, and loads only what changed`, async () => {
+    const { state, source } = server([file(`a`), file(`b`), file(`no`)], {
+      a: 1,
+      b: 1,
+    });
+    const live = createLiveDrive(`drive`, source);
+    await live.refresh();
+    const listener = vi.fn();
+    live.subscribe(listener);
+    await live.refresh();
+    expect(source.getDrive).toHaveBeenCalledTimes(1);
+    expect(source.getMany).toHaveBeenCalledTimes(1);
+    expect(listener).not.toHaveBeenCalled();
+
+    state.records.b = 2;
+    await live.refresh();
+    expect(source.getDrive).toHaveBeenCalledTimes(1);
+    expect(source.getMany).toHaveBeenCalledTimes(2);
+    expect(source.getMany).toHaveBeenLastCalledWith([`b`]);
+    expect(live.getSnapshot().byId.get(`b`)?.header.revision.global).toBe(2);
+
+    // A new file, and one that may be read now.
+    Object.assign(state.records, { c: 1, no: 1 });
+    state.drive = doc(`drive`, 2, {
+      nodes: [file(`a`), file(`b`), file(`no`), file(`c`)],
+    });
+    await live.refresh();
+    expect(source.getMany).toHaveBeenLastCalledWith([`no`, `c`]);
+    expect(live.getSnapshot().documents).toHaveLength(4);
   });
 
   it("takes in a newer record the server announced, and ignores older and foreign ones", async () => {

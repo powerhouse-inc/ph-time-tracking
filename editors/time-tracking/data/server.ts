@@ -1,16 +1,13 @@
 import {
-  GET_MANY_CHUNK_SIZE,
   GraphQLReactorClient,
   ambientRenownSigner,
   ambientRenownTokenProvider,
   baseDocumentModels,
-  makeAuthConnectionParams,
-  phDocumentFromGetDocument,
-  startDocumentChangesSubscription,
-  subscriptionsUrlFromGraphqlUrl,
 } from "@powerhousedao/reactor-browser";
 import type { PHDocument } from "document-model";
-import type { DriveSource, LiveDrive } from "./live-drive.js";
+import { hear } from "../from-server.js";
+import { readRevisions } from "./access-api.js";
+import type { DriveSource, LiveDrive, Revisions } from "./live-drive.js";
 import { documentModels } from "../../../document-models/document-models.js";
 
 /**
@@ -58,67 +55,99 @@ export async function createOnServer(
   return created.header.id;
 }
 
-/** Whether the server said that a record is gone or not for this person, rather than nothing. */
-const isLeftOut = (reason: unknown) =>
-  /not found|was purged|forbidden|insufficient permissions/i.test(
-    reason instanceof Error ? reason.message : String(reason),
-  );
+/** As many documents as the client itself asks for in one request. */
+const AT_ONCE = 50;
+/** After this long without an answer a write may have arrived or not. */
+const ANSWER_MS = 60_000;
 
-/** The drive's server as the live copy reads and writes it. */
+/** The drive’s server as the live copy reads and writes it. */
 export function serverDriveSource(base: string, driveId: string): DriveSource {
   const client = serverClient(base);
-  const one = (id: string) => client.get<PHDocument>(id);
+  const revisions = async (ids: readonly string[]) => {
+    const chunks: (readonly string[])[] = [];
+    for (let i = 0; i < ids.length; i += AT_ONCE)
+      chunks.push(ids.slice(i, i + AT_ONCE));
+    const read = await Promise.all(
+      chunks.map((some) => readRevisions(base, some)),
+    );
+    return new Map(read.flatMap((some) => [...some]));
+  };
   return {
-    getDrive: () => one(driveId),
+    getDrive: () => client.get<PHDocument>(driveId),
+    revisions,
     getMany: async (ids) => {
-      const out: PHDocument[] = [];
-      for (let i = 0; i < ids.length; i += GET_MANY_CHUNK_SIZE) {
-        const chunk = ids.slice(i, i + GET_MANY_CHUNK_SIZE);
-        try {
-          out.push(...(await client.getMany<PHDocument>([...chunk])));
-        } catch {
-          // One refused or missing record fails a batch: ask one by one and keep the rest.
-          for (const s of await Promise.allSettled(chunk.map(one)))
-            if (s.status === "fulfilled") out.push(s.value);
-            else if (!isLeftOut(s.reason)) throw s.reason;
-        }
+      try {
+        return await client.getMany<PHDocument>([...ids]);
+      } catch {
+        // One refused or missing record fails a batch: ask which ones there are.
+        const there = await revisions(ids);
+        const some = ids.filter((id) => there.has(id));
+        return some.length > 0 ? client.getMany<PHDocument>(some) : [];
       }
-      return out;
     },
     execute: (id, actions) =>
-      client.execute<PHDocument>(id, "main", [...actions]),
+      client.execute<PHDocument>(
+        id,
+        "main",
+        [...actions],
+        AbortSignal.timeout(ANSWER_MS),
+      ),
   };
 }
 
+/** Changes that come together are read together. */
+const TOGETHER_MS = 300;
+
 /**
- * Listens to the server's change feed and hands this drive's changes to its
- * live copy. The feed carries every document the server changes, whole, so
- * only this drive and its records are taken. `onEvent` hears every event (the
- * feed is alive); `onDown` hears when it gave up.
+ * Listens to what changes on the server and has the drive’s live copy read
+ * what it doesn’t have yet; the person’s own changes are in it already. `onUp`
+ * runs each time the connection stands: what changed before, nobody told.
  */
 export function startLiveFeed(
   base: string,
   driveId: string,
   live: LiveDrive,
-  {
-    onEvent,
-    onDown,
-  }: { onEvent: () => void; onDown: (error: unknown) => void },
+  onUp: () => void,
+  source: Pick<DriveSource, "getMany"> = serverDriveSource(base, driveId),
 ): () => void {
-  return startDocumentChangesSubscription({
-    wsUrl: subscriptionsUrlFromGraphqlUrl(`${base}/graphql`),
-    connectionParams: makeAuthConnectionParams(ambientRenownTokenProvider),
-    onEvent: (event) => {
-      onEvent();
-      const parentId = event.context?.parentId ?? null;
-      const mine = event.documents.filter((d) => live.holds(d.id));
-      if (mine.length === 0 && parentId !== driveId) return;
-      void live.change({
-        type: event.type,
-        documents: mine.map((d) => phDocumentFromGetDocument(d)),
-        parentId,
-      });
+  const told = new Map<string, Revisions>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const read = async () => {
+    timer = undefined;
+    const ids = [...told].flatMap(([id, at]) => (live.has(id, at) ? [] : id));
+    told.clear();
+    if (ids.length === 0) return;
+    const documents = await source.getMany(ids);
+    await live.change({ type: "UPDATED", documents });
+  };
+  const stop = hear(
+    `${base}/graphql`,
+    ({ type, documents, context }) => {
+      const mine = documents.filter(({ header }) => live.holds(header.id));
+      if (type === "deleted") {
+        void live.change({
+          type: "DELETED",
+          documents: mine as unknown as PHDocument[],
+        });
+        return;
+      }
+      for (const { header } of mine) told.set(header.id, header.revision ?? {});
+      const { parentId, childId = "" } = context ?? {};
+      const isOther =
+        type === (live.holds(childId) ? "child_removed" : "child_added");
+      // The list of files changed, whatever revision was told with it.
+      if (parentId === driveId && isOther)
+        told.set(driveId, { global: Infinity });
+      if (told.size === 0) return;
+      timer ??= setTimeout(
+        () => void read().catch(() => live.refresh()),
+        TOGETHER_MS,
+      );
     },
-    onError: onDown,
-  });
+    onUp,
+  );
+  return () => {
+    clearTimeout(timer);
+    stop();
+  };
 }

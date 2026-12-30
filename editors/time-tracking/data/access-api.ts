@@ -2,6 +2,7 @@
 import { ambientRenownTokenProvider } from "@powerhousedao/reactor-browser";
 import {
   mayChange,
+  NoAnswer,
   probeVerdict,
   readAnswer,
   type Answer,
@@ -81,4 +82,51 @@ export async function askMayChange(
       { id: driveId },
     ),
   );
+}
+
+const LEFT_OUT = /not found|was purged|forbidden|insufficient permissions/i;
+
+/**
+ * How far these documents have come on the server, in one small request. One
+ * that is gone or not for this person is left out.
+ */
+export async function readRevisions(
+  base: string,
+  ids: readonly string[],
+): Promise<Map<string, Record<string, number>>> {
+  const reply = await post(
+    `${base}/graphql`,
+    `query Revisions(${ids.map((_, i) => `$i${i}: String!").join(", `)}) { ${ids
+      .map(
+        (_, i) =>
+          `d${i}: document(idOrSlug: $i${i}) { document { revisionsList { scope revision } } }`,
+      )
+      .join(" ")} }`,
+    Object.fromEntries(ids.map((id, i) => [`i${i}`, id])),
+  );
+  if ("failed" in reply) throw new NoAnswer(unreachable(reply.failed));
+  const { data, errors } = (reply.body ?? {}) as RevisionsBody;
+  const problem = errors?.find(({ message }) => !LEFT_OUT.test(message ?? ""));
+  if (!data || problem)
+    throw new Error(
+      problem?.message ?? readAnswer(reply.status, reply.body).error,
+    );
+  return new Map(
+    ids.flatMap((id, i) => {
+      const list = data[`d${i}`]?.document?.revisionsList;
+      return list
+        ? [[id, Object.fromEntries(list.map((r) => [r.scope, r.revision]))]]
+        : [];
+    }),
+  );
+}
+
+interface RevisionsBody {
+  data?: Record<
+    string,
+    {
+      document?: { revisionsList?: { scope: string; revision: number }[] };
+    } | null
+  >;
+  errors?: { message?: string }[];
 }

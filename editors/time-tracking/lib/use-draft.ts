@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { isUnanswered } from "../data/access.js";
 
 /**
  * The text of a field that is saved when it is left. What others change shows
  * while nobody types in it, and what was typed stays until it is saved; when
- * that is refused, the field shows again what is true.
+ * that is refused, the field shows again what is true. Without a connection
+ * the text stays, and leaving the field once more saves it.
  */
 export function useDraft(
   value: string,
@@ -19,10 +21,13 @@ export function useDraft(
       const saving = text === value ? undefined : save(text);
       if (!saving) return setDraft(undefined);
       setDraft(text);
-      // Unless somebody types again by then. A refusal goes on to the shell.
-      void saving.finally(() =>
-        setDraft((now) => (now === text ? undefined : now)),
-      );
+      // Unless somebody types again by then.
+      const done = () => setDraft((now) => (now === text ? undefined : now));
+      void saving.then(done, (error: unknown) => {
+        if (!isUnanswered(error)) done();
+        // On to the shell, which says why.
+        throw error;
+      });
     },
   };
 }

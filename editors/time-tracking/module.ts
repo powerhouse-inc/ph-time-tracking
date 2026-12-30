@@ -10,3 +10,9 @@ export const TimeTracking: EditorModule = {
     name: "Time Tracking",
   },
 };
+
+// Documents of this app stay on the Switchboard: no copies in the browser.
+if (typeof document !== "undefined")
+  void import("./from-server.js").then(({ serveFromServer }) =>
+    serveFromServer("ph-time-tracking"),
+  );

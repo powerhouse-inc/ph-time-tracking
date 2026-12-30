@@ -7,7 +7,11 @@
  * server is a port, so the rules here are tested without a network.
  */
 import type { Action, PHDocument } from "document-model";
+import { Refused } from "./access.js";
 import { asNode, type NodeLike } from "./node.js";
+
+/** How far each scope of a document has come. */
+export type Revisions = Readonly<Record<string, number | undefined>>;
 
 /** What the live copy needs from the drive's server. */
 export interface DriveSource {
@@ -15,6 +19,10 @@ export interface DriveSource {
   getDrive: () => Promise<PHDocument>;
   /** These records; one the server refuses or no longer has is left out. Throws when it doesn't answer. */
   getMany: (ids: readonly string[]) => Promise<readonly PHDocument[]>;
+  /** How far these documents have come there; one the server refuses or no longer has is left out. */
+  revisions: (
+    ids: readonly string[],
+  ) => Promise<ReadonlyMap<string, Revisions>>;
   /** Applies actions to a document; returns it with the operations they appended. */
   execute: (id: string, actions: readonly Action[]) => Promise<PHDocument>;
 }
@@ -29,6 +37,8 @@ export interface LiveDriveSnapshot {
   /** The records, in the tree's order; undefined until first read. */
   documents?: readonly PHDocument[];
   byId: ReadonlyMap<string, PHDocument>;
+  /** Whether changes of the person wait for the server to answer. */
+  unsaved?: boolean;
 }
 
 /** A change the server announced, with the documents as they now are. */
@@ -46,17 +56,14 @@ export function refusalOf(
   const asked = new Set(actions.map((a) => a.id));
   for (const operations of Object.values(document.operations ?? {}))
     for (const { error, action } of operations ?? [])
-      if (error && asked.has(action.id)) return new Error(error);
+      if (error && asked.has(action.id)) return new Refused(error);
   return undefined;
 }
 
-/** How far a document has come: the sum of its scopes' revisions. */
-function progress(document: PHDocument): number {
-  return Object.values(document.header.revision ?? {}).reduce(
-    (sum, n) => sum + (n ?? 0),
-    0,
-  );
-}
+const sum = (revisions: Revisions = {}): number =>
+  Object.values(revisions).reduce<number>((all, n) => all + (n ?? 0), 0);
+/** How far a document has come: the sum of its scopes’ revisions. */
+const progress = ({ header }: PHDocument) => sum(header.revision);
 
 function treeOf(drive: PHDocument): NodeLike[] {
   const nodes = (drive.state as { global?: { nodes?: unknown } } | undefined)
@@ -70,7 +77,12 @@ const fileIds = (nodes: readonly NodeLike[]) =>
   nodes.filter((n) => n.kind === "file").map((n) => n.id);
 const say = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function createLiveDrive(driveId: string, source: DriveSource) {
+export function createLiveDrive(
+  driveId: string,
+  source: DriveSource,
+  /** A record as the views get it: with what the person changed and the server hasn’t confirmed. */
+  shown: (document: PHDocument) => PHDocument = (document) => document,
+) {
   let snapshot: LiveDriveSnapshot = { status: "loading", byId: new Map() };
   const listeners = new Set<() => void>();
   let reading: Promise<void> | undefined;
@@ -86,7 +98,7 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
   ) =>
     fileIds(nodes).flatMap((id) => {
       const d = byId.get(id);
-      return d ? [d] : [];
+      return d ? [shown(d)] : [];
     });
 
   /** The held drive document, if it has come further than `drive`. */
@@ -96,15 +108,20 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
       : drive;
 
   /**
-   * Takes a tree in; reads the records it lists that are not held (all when
-   * `fresh`). Reading takes a while, so what a write or an event brought in
+   * Takes a tree in; reads the records it lists that are not held, and the
+   * `older` ones. Reading takes a while, so what a write or an event brought in
    * meanwhile is kept where it is newer.
    */
-  async function takeTree(read: PHDocument, fresh: boolean) {
-    if (!fresh && newest(read) !== read) return;
+  async function takeTree(
+    read: PHDocument,
+    compared?: { older: readonly string[]; refused: readonly string[] },
+  ) {
+    if (!compared && newest(read) !== read) return;
+    const { older = [], refused = [] } = compared ?? {};
     const before = snapshot.byId;
-    const asked = fileIds(treeOf(newest(read)));
-    const wanted = fresh ? asked : asked.filter((id) => !before.has(id));
+    const wanted = fileIds(treeOf(newest(read))).filter(
+      (id) => older.includes(id) || (!before.has(id) && !refused.includes(id)),
+    );
     const fetched = wanted.length > 0 ? await source.getMany(wanted) : [];
     const drive = newest(read);
     const nodes = treeOf(drive);
@@ -119,9 +136,8 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
       const { id } = d.header;
       if (!listed.has(id)) continue;
       const held = byId.get(id);
-      const untouched = held === before.get(id);
-      if (!held || (fresh && untouched) || progress(d) >= progress(held))
-        byId.set(id, d);
+      const isBehind = older.includes(id) && held === before.get(id);
+      if (!held || isBehind || progress(d) >= progress(held)) byId.set(id, d);
     }
     publish({
       status: "ready",
@@ -133,15 +149,37 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
     });
   }
 
-  /** Re-reads the tree and every record; one read at a time, a call during one runs after it. */
+  /** Compares what is held with the server, and loads what differs; everything the first time. */
+  async function readNewer(): Promise<void> {
+    const { drive, nodes } = snapshot;
+    if (!drive || !nodes)
+      return takeTree(await source.getDrive(), { older: [], refused: [] });
+    const ids = fileIds(nodes);
+    const there = await source.revisions([driveId, ...ids]);
+    const differs = (id: string, held: PHDocument | undefined) =>
+      !held || sum(there.get(id)) !== progress(held);
+    const older = ids.filter(
+      (id) => there.has(id) && differs(id, snapshot.byId.get(id)),
+    );
+    const isNewTree = differs(driveId, snapshot.drive);
+    if (!isNewTree && older.length === 0) {
+      if (snapshot.error) publish({ error: undefined });
+      return;
+    }
+    const refused = ids.filter((id) => !there.has(id));
+    await takeTree(isNewTree ? await source.getDrive() : drive, {
+      older,
+      refused,
+    });
+  }
+
+  /** The same, telling the views when it fails; one at a time, a call during one runs after it. */
   function refresh(): Promise<void> {
     if (reading) {
       again = true;
       return reading;
     }
-    reading = source
-      .getDrive()
-      .then((drive) => takeTree(drive, true))
+    reading = readNewer()
       .catch((e: unknown) =>
         publish({ status: snapshot.nodes ? "ready" : "failed", error: say(e) }),
       )
@@ -157,7 +195,7 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
 
   /** Re-reads the tree only, and the records it lists that are not held yet. */
   async function syncTree(): Promise<void> {
-    await takeTree(await source.getDrive(), false);
+    await takeTree(await source.getDrive());
   }
 
   /** Takes records in, newer than held; ignores documents not in this drive. */
@@ -192,9 +230,7 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
       }
     } else takeRecords(records);
     if (tree)
-      return takeTree(tree, false).catch((e: unknown) =>
-        publish({ error: say(e) }),
-      );
+      return takeTree(tree).catch((e: unknown) => publish({ error: say(e) }));
     if (event.parentId === driveId)
       return syncTree().catch((e: unknown) => publish({ error: say(e) }));
     return Promise.resolve();
@@ -203,17 +239,30 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
   /** Writes to a document on the server and takes the result in at once; throws when it refuses. */
   async function write(id: string, actions: readonly Action[]) {
     const document = await source.execute(id, actions);
-    if (id === driveId) await takeTree(document, false);
+    if (id === driveId) await takeTree(document);
     else takeRecords([document]);
     const refusal = refusalOf(document, actions);
     if (refusal) throw refusal;
   }
 
   return {
+    readNewer,
     refresh,
     syncTree,
     change,
     write,
+    /** Takes in a record as the server answered with it. */
+    take: (document: PHDocument) => takeRecords([document]),
+    /** Shows the records anew after the person changed one. */
+    show: (unsaved: boolean) => {
+      const { nodes, byId } = snapshot;
+      publish({ unsaved, documents: nodes && ordered(nodes, byId) });
+    },
+    /** Whether the copy has come as far as the server says a document has. */
+    has: (id: string, revisions: Revisions) => {
+      const held = id === driveId ? snapshot.drive : snapshot.byId.get(id);
+      return !!held && progress(held) >= sum(revisions);
+    },
     /** Whether a document belongs to this drive (the drive itself or one of its records). */
     holds: (id: string) =>
       id === driveId ||

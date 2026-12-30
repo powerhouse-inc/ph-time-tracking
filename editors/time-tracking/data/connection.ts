@@ -8,6 +8,11 @@ export interface Connection {
   held: () => readonly PHDocument[];
   /** Changes a document; throws with the reason when a change is refused. */
   write: (id: string, actions: readonly Action[]) => Promise<void>;
+  /**
+   * Changes a timesheet, and keeps the change until the server answers. Without
+   * it, on a drive that is only in this browser, `write` does.
+   */
+  keep?: (id: string, actions: readonly Action[]) => Promise<void>;
   /** Creates a document in the drive; returns its id. */
   create: (name: string, documentType: string) => Promise<string>;
 }
