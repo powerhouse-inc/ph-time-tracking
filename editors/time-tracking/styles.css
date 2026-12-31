@@ -190,6 +190,18 @@
   .tt-tab {
     @apply flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-tt-sidemuted;
   }
+  /* On its side Connect's page keeps the edges of the screen free itself. */
+  @media (width < 40rem) {
+    .tt-tabs {
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+  }
+  /* A phone on its side has little height: there the name stands beside. */
+  @media (height < 30rem) and (width >= 40rem) {
+    .tt-tab {
+      @apply min-h-11 flex-row gap-2;
+    }
+  }
   .tt-banner {
     @apply border-b border-tt-line px-4 py-2 text-xs text-tt-text;
     background: color-mix(
@@ -238,22 +250,14 @@
   .tt-modal {
     @apply m-auto w-[calc(100vw-2rem)] max-w-md rounded-xl border border-tt-line bg-tt-surface text-tt-text shadow-tt-float;
   }
-  .tt-menu {
-    @apply absolute inset-0 z-40 md:hidden;
-    background: rgb(12 8 14 / 55%);
-  }
-  .tt-menu > * {
-    @apply h-full w-64 max-w-[85%] bg-tt-side;
-    animation: tt-slide 160ms ease-out;
-  }
   .tt-modal::backdrop {
     background: rgb(12 8 14 / 55%);
   }
   .tt-toasts:popover-open {
-    @apply pointer-events-none fixed inset-x-4 top-auto bottom-18 m-0 flex w-auto flex-col items-center gap-2 overflow-visible border-0 bg-transparent p-0;
+    @apply pointer-events-none fixed inset-x-4 top-auto bottom-[calc(4.5rem+env(safe-area-inset-bottom))] m-0 flex w-auto flex-col items-center gap-2 overflow-visible border-0 bg-transparent p-0;
   }
   @media (width >= 48rem) {
-    .tt-toasts:popover-open {
+    .tt-app:not(:has(.tt-tabs)) .tt-toasts:popover-open {
       bottom: 1.25rem;
     }
   }
@@ -267,11 +271,6 @@
   .tt-toast[data-kind="error"] {
     background: #8f1a30;
     border-color: #c4576a;
-  }
-  @keyframes tt-slide {
-    from {
-      transform: translateX(-100%);
-    }
   }
   @keyframes tt-rise {
     from {

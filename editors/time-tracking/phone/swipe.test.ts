@@ -8,7 +8,9 @@ function swipesOf(...points: [number, number, number][]): Side[] {
   finger.start(...first!);
   return moves.flatMap((point) => {
     const move = finger.move(...point);
-    return move?.swiped ? move.side : [];
+    if (!move?.done) return [];
+    finger.stop();
+    return move.to;
   });
 }
 
@@ -40,17 +42,18 @@ it("ignores a tap that trembles and a finger that was held first", () => {
   expect(swipesOf([100, 300, 0], [102, 300, 480], [220, 300, 560])).toEqual([]);
 });
 
-it("doesn't swipe when the finger goes back to where it came from", () => {
-  expect(swipesOf([200, 300, 0], [230, 300, 30], [100, 300, 90])).toEqual([]);
+it("counts a finger that turns round for the side it ends up on", () => {
+  expect(swipesOf([200, 300, 0], [230, 300, 30], [100, 300, 90])).toEqual([
+    "left",
+  ]);
 });
 
-it("keeps the touch from its first step sideways until it is lifted", () => {
+it("says where the finger goes from its first step sideways", () => {
   const finger = followFinger();
   finger.start(20, 300, 0);
-  expect(finger.move(26, 302, 10)).toBeUndefined();
-  expect(finger.move(44, 306, 20)).toEqual({ side: "right", swiped: false });
-  expect(finger.move(120, 330, 40)).toEqual({ side: "right", swiped: true });
-  expect(finger.move(200, 480, 60)).toEqual({ side: "right", swiped: false });
+  expect(finger.move(26, 302, 10)).toBeNull();
+  expect(finger.move(44, 306, 20)).toEqual({ to: "right", done: false });
+  expect(finger.move(120, 330, 40)).toEqual({ to: "right", done: true });
   finger.stop();
-  expect(finger.move(260, 480, 80)).toBeUndefined();
+  expect(finger.move(260, 480, 80)).toBeNull();
 });

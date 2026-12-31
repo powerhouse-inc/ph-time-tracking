@@ -1,46 +1,57 @@
-import { useEffect, useRef } from "react";
-import { useBackdrop } from "../lib/use-backdrop.js";
+import { useEffect, useRef, type Ref } from "react";
+import type { Stage } from "../phone/phone-sidebar.js";
 import { Sidebar } from "./sidebar.js";
 
 /**
  * The menu over the page, on a phone. No <dialog>, which would lie over
- * Connect's bar of apps: that comes back with it (connect-bar.css).
+ * Connect's bar of apps: that comes with it (phone/phone-sidebar.ts).
  */
-export function PhoneMenu({ onClose }: { onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
+export function PhoneMenu({
+  ref,
+  stage,
+  onClose,
+}: {
+  ref: Ref<HTMLDivElement>;
+  stage: NonNullable<Stage>;
+  onClose: () => void;
+}) {
+  const menu = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;
   });
+  const isOpen = stage === "open";
   useEffect(() => {
+    if (!isOpen) return;
     const before = document.activeElement;
-    ref.current?.focus();
-    const stop = new AbortController();
-    const { signal } = stop;
-    document.addEventListener(
-      "keydown",
-      ({ key }) => key === "Escape" && close.current(),
-      { signal },
-    );
-    // Turned on its side, a screen may be wide enough for the menu itself.
-    matchMedia("(width >= 48rem)").addEventListener(
-      "change",
-      () => close.current(),
-      { signal },
-    );
+    menu.current?.focus({ preventScroll: true });
+    const escape = ({ key }: KeyboardEvent) =>
+      key === "Escape" && close.current();
+    document.addEventListener("keydown", escape);
     return () => {
-      stop.abort();
-      if (before instanceof HTMLElement) before.focus();
+      document.removeEventListener("keydown", escape);
+      if (before instanceof HTMLElement) before.focus({ preventScroll: true });
     };
-  }, []);
+  }, [isOpen]);
   return (
-    <div className="tt-menu" {...useBackdrop(onClose)}>
+    <div
+      ref={ref}
+      role="dialog"
+      aria-label="Menu"
+      inert={!isOpen}
+      data-app-sidebar={stage}
+    >
+      <button
+        type="button"
+        data-app-dim
+        aria-label="Close the menu"
+        onClick={onClose}
+      />
       <div
-        ref={ref}
-        role="dialog"
-        aria-label="Menu"
+        ref={menu}
+        data-app-drawer
         tabIndex={-1}
-        className="outline-none"
+        className="w-64 max-w-[85%] bg-tt-side outline-none"
       >
         <Sidebar onPick={onClose} />
       </div>

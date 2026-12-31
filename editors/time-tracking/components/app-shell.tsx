@@ -1,10 +1,14 @@
 import { Menu } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { TimetrackingWorkspace } from "document-models/timetracking-workspace";
 import { Notice } from "../data/access-gate.js";
 import { useDriveReading, useDriveWritable } from "../data/drive-data.js";
 import { ChangeRefused } from "../lib/api.js";
-import { usePageMark } from "../lib/page-mark.js";
 import {
   SpaceProvider,
   useAppIcon,
@@ -12,12 +16,12 @@ import {
   useRights,
   useTimeZoneNoted,
 } from "../lib/space.js";
-import { useSwipe } from "../lib/swipe.js";
 import { toast } from "../lib/toast.js";
 import { useBusy } from "../lib/use-busy.js";
 import { Link, usePathname } from "../nav.js";
 import { PAGE_CONTENTS } from "../pages/index.js";
 import { mayOpen, pageAt, TABS, type Page } from "../pages/list.js";
+import { usePhone, usePhoneSidebar } from "../phone/phone-sidebar.js";
 import { FirstRun } from "./first-run.js";
 import { PhoneMenu } from "./phone-menu.js";
 import { Sidebar } from "./sidebar.js";
@@ -75,68 +79,87 @@ function Unread() {
   );
 }
 
+const narrow = () => matchMedia("(width < 48rem)");
+const followNarrow = (listener: () => void) => {
+  const query = narrow();
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+};
+const isNarrowNow = () => narrow().matches;
+
 /** The app's frame: the menu, the timer, and the open page. */
 function Frame() {
   useTimeZoneNoted();
   useAppIcon(useRights().controls);
   const path = usePathname();
-  // Belongs to the page it was opened on: going back closes it, too.
-  const [menuOn, setMenuOn] = useState<string>();
-  const menuOpen = menuOn === path;
-  usePageMark("data-time-tracking-full", !menuOpen);
-  usePageMark("data-time-tracking-menu", menuOpen);
-  const closeMenu = () => setMenuOn(undefined);
-  const swiped = useSwipe(
-    menuOpen
-      ? { left: closeMenu }
-      : {
-          right: () => {
-            // There the menu is at the side already.
-            if (matchMedia("(width >= 48rem)").matches) return;
-            // The keyboard would cover the menu, and come back after it.
-            (document.activeElement as HTMLElement | null)?.blur();
-            setMenuOn(path);
-          },
-        },
+  return (
+    <WithMenu path={path}>
+      <TimerBar />
+      <Banner />
+      <main key={path} className="min-h-0 flex-1 overflow-y-auto">
+        <OpenPage path={path} />
+      </main>
+    </WithMenu>
   );
+}
+
+/** The page with its menu, which comes and goes without drawing the page anew. */
+function WithMenu({ path, children }: { path: string; children: ReactNode }) {
+  // A phone on its side is wide, and has no room for the menu beside the page.
+  const isPhone = usePhone();
+  const isNarrow = useSyncExternalStore(followNarrow, isNarrowNow);
+  const isOver = isPhone || isNarrow;
+  const [menuOpen, setMenuOpen] = useState(false);
+  if (menuOpen && !isOver) setMenuOpen(false);
+  const closeMenu = () => setMenuOpen(false);
+  const { stage, page, drawer } = usePhoneSidebar({
+    on: isOver,
+    open: menuOpen,
+    onOpen: () => {
+      // The keyboard would cover the menu, and come back after it.
+      (document.activeElement as HTMLElement | null)?.blur();
+      setMenuOpen(true);
+    },
+    onClose: closeMenu,
+  });
 
   return (
-    <div ref={swiped} className="relative flex h-full">
-      <aside className="hidden w-52 flex-none bg-tt-side md:block!">
-        <Sidebar />
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col" inert={menuOpen}>
-        <TimerBar />
-        <Banner />
-        <main key={path} className="min-h-0 flex-1 overflow-y-auto">
-          <OpenPage path={path} />
-        </main>
-        <nav
-          aria-label="Main pages"
-          className="tt-tabs flex flex-none bg-tt-side md:hidden!"
-        >
-          {TABS.map((page) => (
-            <Link
-              key={page.path}
-              href={page.path}
-              aria-current={page.path === path ? "page" : undefined}
-              className="tt-tab"
-            >
-              <page.icon size={20} aria-hidden />
-              {page.name}
-            </Link>
-          ))}
-          <button
-            type="button"
-            className="tt-tab"
-            onClick={() => setMenuOn(path)}
+    <div className="relative flex h-full">
+      {!isOver && (
+        <aside className="w-52 flex-none bg-tt-side">
+          <Sidebar />
+        </aside>
+      )}
+      <div ref={page} className="flex min-w-0 flex-1 flex-col" inert={menuOpen}>
+        {children}
+        {isOver && (
+          <nav
+            aria-label="Main pages"
+            className="tt-tabs flex flex-none bg-tt-side"
           >
-            <Menu size={20} aria-hidden />
-            More
-          </button>
-        </nav>
+            {TABS.map((tab) => (
+              <Link
+                key={tab.path}
+                href={tab.path}
+                aria-current={tab.path === path ? "page" : undefined}
+                className="tt-tab"
+              >
+                <tab.icon size={20} aria-hidden />
+                {tab.name}
+              </Link>
+            ))}
+            <button
+              type="button"
+              className="tt-tab"
+              onClick={() => setMenuOpen(true)}
+            >
+              <Menu size={20} aria-hidden />
+              More
+            </button>
+          </nav>
+        )}
       </div>
-      {menuOpen && <PhoneMenu onClose={closeMenu} />}
+      {stage && <PhoneMenu ref={drawer} stage={stage} onClose={closeMenu} />}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-// On a phone connect-bar.css makes a bar of Connect's apps, which comes with
+// On a phone phone-sidebar.ts makes a bar of Connect's apps, which comes with
 // our menu. Connect says nowhere how its sidebar is built, so this looks at
 // that of the installed version: when it fails after an update, the bar needs
 // another look on a phone.
@@ -60,10 +60,17 @@ it.runIf(sidebar[0][0].includes("data-phone"))(
 it("goes by marks that the app sets", () => {
   const read = (file: string) =>
     readFileSync(join(import.meta.dirname, file), "utf8");
-  const marks = read("connect-bar.css").matchAll(
-    /\[(data-time-tracking[\w-]*)\]/g,
-  );
-  const code = read("components/app-shell.tsx");
-  for (const mark of new Set([...marks].map(([, name]) => name)))
-    expect(code).toContain(`"${mark}"`);
+  const shared = read("phone-sidebar.ts");
+  const code = shared.replace(/const STYLES = `[^]*?`;/, "");
+  const styles = shared.slice(shared.indexOf("const STYLES = `"));
+  const marks = styles.matchAll(/\[(data-app-[\w-]+)[\]=]/g);
+  const menu = read("../components/phone-menu.tsx");
+  const names = new Set([...marks].map(([, name]) => name));
+  expect(names).toContain("data-app-drawer");
+  for (const name of names)
+    expect(
+      code.includes(`useMark("${name}"`) ||
+        new RegExp(`\\s${name}[\\s=]`).test(menu),
+      name,
+    ).toBe(true);
 });
