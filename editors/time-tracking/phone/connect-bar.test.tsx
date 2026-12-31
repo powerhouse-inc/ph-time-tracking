@@ -64,7 +64,8 @@ it("goes by marks that the app sets", () => {
   const code = shared.replace(/const STYLES = `[^]*?`;/, "");
   const styles = shared.slice(shared.indexOf("const STYLES = `"));
   const marks = styles.matchAll(/\[(data-app-[\w-]+)[\]=]/g);
-  const menu = read("../components/phone-menu.tsx");
+  const menu =
+    read("../components/phone-menu.tsx") + read("../components/app-shell.tsx");
   const names = new Set([...marks].map(([, name]) => name));
   expect(names).toContain("data-app-drawer");
   for (const name of names)

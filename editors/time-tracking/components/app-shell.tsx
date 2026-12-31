@@ -112,7 +112,7 @@ function WithMenu({ path, children }: { path: string; children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   if (menuOpen && !isOver) setMenuOpen(false);
   const closeMenu = () => setMenuOpen(false);
-  const { stage, page, drawer } = usePhoneSidebar({
+  const { stage, page, drawer, behind } = usePhoneSidebar({
     on: isOver,
     open: menuOpen,
     onOpen: () => {
@@ -130,7 +130,7 @@ function WithMenu({ path, children }: { path: string; children: ReactNode }) {
           <Sidebar />
         </aside>
       )}
-      <div ref={page} className="flex min-w-0 flex-1 flex-col" inert={menuOpen}>
+      <div ref={page} className="flex min-w-0 flex-1 flex-col" inert={behind}>
         {children}
         {isOver && (
           <nav
@@ -159,7 +159,9 @@ function WithMenu({ path, children }: { path: string; children: ReactNode }) {
           </nav>
         )}
       </div>
-      {stage && <PhoneMenu ref={drawer} stage={stage} onClose={closeMenu} />}
+      <div data-app-place="">
+        {stage && <PhoneMenu ref={drawer} stage={stage} onClose={closeMenu} />}
+      </div>
     </div>
   );
 }
