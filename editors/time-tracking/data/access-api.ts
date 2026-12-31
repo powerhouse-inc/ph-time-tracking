@@ -46,6 +46,18 @@ export async function probeDrive(
   base: string,
   driveId: string,
 ): Promise<Probe> {
+  // Asking for the document has the server load every file in the drive, so that
+  // is left for when the short question doesn't say yes: only it says why.
+  const served = await post(
+    `${base}/graphql`,
+    `query Served($id: String!) { documentServed(idOrSlug: $id) }`,
+    { id: driveId },
+  );
+  if ("body" in served) {
+    const { data } = readAnswer(served.status, served.body);
+    const yes = data as { documentServed?: boolean } | undefined;
+    if (yes?.documentServed === true) return { kind: "allowed" };
+  }
   const reply = await post(
     `${base}/graphql`,
     `query Probe($id: String!) { document(idOrSlug: $id) { document { id } } }`,
