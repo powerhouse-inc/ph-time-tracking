@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   dayName,
   formatDuration,
+  formatTimeOfDay,
   parseDuration,
   secondsOf,
   startOfWeek,
@@ -51,5 +52,36 @@ describe("a day", () => {
       new Date(2026, 11, 21),
     );
     expect(startOfWeek(new Date(2026, 11, 28))).toEqual(new Date(2026, 11, 28));
+  });
+});
+
+describe("a moment on the person's own clock", () => {
+  const zone = process.env.TZ;
+  afterEach(() => {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  });
+  const moments = [
+    "2026-01-05T23:30:00.000Z",
+    "2026-07-05T23:30:00.000Z",
+    // The hour Berlin's clocks skip, and the one they repeat.
+    "2026-03-29T01:00:00.000Z",
+    "2026-10-25T00:30:00.000Z",
+    "2026-10-25T01:30:00.000Z",
+  ];
+  it("reads as the browser writes it, also after the computer changed its zone", () => {
+    for (const TZ of ["Europe/Berlin", "America/New_York", "Asia/Kolkata"]) {
+      process.env.TZ = TZ;
+      for (const iso of moments)
+        expect(formatTimeOfDay(iso)).toBe(
+          new Date(iso).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        );
+    }
+  });
+  it("is no error when it isn't one", () => {
+    expect(formatTimeOfDay("")).toBe("Invalid Date");
   });
 });

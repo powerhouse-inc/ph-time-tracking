@@ -42,8 +42,29 @@ export function parseDuration(text: string): number | null {
   return Math.round(hours! * 3600 + minutes! * 60 + seconds!);
 }
 
+/**
+ * Writes moments on the person's own clock. Making a formatter takes a
+ * hundred times as long as using it, so each is made once. It writes UTC and
+ * gets the moment moved, so that it follows when the computer changes its zone.
+ */
+function onOwnClock(options: Intl.DateTimeFormatOptions) {
+  let format: Intl.DateTimeFormat | undefined;
+  return (moment: Date): string => {
+    if (Number.isNaN(moment.getTime())) return "Invalid Date";
+    format ??= new Intl.DateTimeFormat([], { ...options, timeZone: "UTC" });
+    return format.format(
+      moment.getTime() - moment.getTimezoneOffset() * 60_000,
+    );
+  };
+}
+
+const timeOfDay = onOwnClock({ hour: "2-digit", minute: "2-digit" });
+const shortDay = { weekday: "short", month: "short", day: "numeric" } as const;
+const dayThisYear = onOwnClock(shortDay);
+const dayOfAnyYear = onOwnClock({ ...shortDay, year: "numeric" });
+
 export const formatTimeOfDay = (iso: string): string =>
-  new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  timeOfDay(new Date(iso));
 
 /** "2026-12-29" in the person's own time zone. */
 export const localDayKey = (day: Date = new Date()): string =>
@@ -60,12 +81,9 @@ export function dayName(key: string, today: Date = new Date()): string {
   if (key === localDayKey(today)) return "Today";
   if (key === localDayKey(addDays(today, -1))) return "Yesterday";
   const day = dayFromKey(key);
-  return day.toLocaleDateString([], {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: day.getFullYear() === today.getFullYear() ? undefined : "numeric",
-  });
+  return day.getFullYear() === today.getFullYear()
+    ? dayThisYear(day)
+    : dayOfAnyYear(day);
 }
 
 /** The midnight that starts the Monday of a day's week. */
