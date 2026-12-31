@@ -51,7 +51,7 @@ export function followFinger() {
 
 /** What uses a sideways finger itself. */
 const OWN_TOUCH = [
-  "input[type=range], select, audio, video[controls], canvas",
+  "input[type=range], audio, video[controls], canvas",
   "dialog, [role=dialog], [role=alertdialog], [popover]",
   "[role=menu], [role=listbox], [role=slider]",
   "[draggable=true], [data-own-touch]",

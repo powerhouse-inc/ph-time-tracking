@@ -171,15 +171,43 @@ export function createBack(history: Entries, patience = PATIENCE_MS) {
   };
 }
 
+type Place = { href: string; state: object };
+type Restores = (to: { location: never }) => boolean;
+type Steps = {
+  options: { scrollRestoration?: boolean | Restores };
+  subscribe(
+    event: "onBeforeLoad",
+    listener: (event: { fromLocation?: Place; toLocation: Place }) => void,
+  ): unknown;
+};
+
+/**
+ * Connect's router remembers for each entry how far everything was scrolled,
+ * and brings that back after a step. Our entries never leave the page, so
+ * there everything has to stay where it is by now.
+ */
+export function stayPut(router: Steps): void {
+  let stays = false;
+  const isOurs = ({ state }: Place) => OPEN in state && Number(state[OPEN]) > 0;
+  router.subscribe("onBeforeLoad", ({ fromLocation: from, toLocation: to }) => {
+    stays = from?.href === to.href && (isOurs(from) || isOurs(to));
+  });
+  const { options } = router;
+  const { scrollRestoration: before } = options;
+  options.scrollRestoration = (to) =>
+    !stays && (typeof before === "function" ? before(to) : before === true);
+}
+
 type Back = ReturnType<typeof createBack>;
 const KEPT = Symbol.for("app-back");
+type Kept = Entries & { [KEPT]?: Back };
 
 /**
  * One for the page, whoever opens something. Each app brings a copy of this
  * file, and two of them would take each other's entries for spare ones. So it
  * is kept with the history, where every copy finds it.
  */
-export function backOf(history: Entries & { [KEPT]?: Back }): Back {
+export function backOf(history: Kept): Back {
   return (history[KEPT] ??= createBack(history));
 }
 
@@ -189,15 +217,17 @@ export function backOf(history: Entries & { [KEPT]?: Back }): Back {
  */
 export function useBack(open: boolean, onClose: () => void, turn = 0): void {
   // Missing only where a test draws the app without Connect around it.
-  const history = (useRouter({ warn: false }) as { history: Entries } | null)
-    ?.history;
+  const router = useRouter({ warn: false }) as
+    | (Steps & { history: Kept })
+    | null;
   const close = useRef(onClose);
   useLayoutEffect(() => {
     close.current = onClose;
   });
   useEffect(() => {
-    if (!history) return;
-    const back = backOf(history);
+    if (!router) return;
+    if (!router.history[KEPT]) stayPut(router);
+    const back = backOf(router.history);
     return open ? back.cover(() => close.current()) : undefined;
-  }, [history, open, turn]);
+  }, [router, open, turn]);
 }

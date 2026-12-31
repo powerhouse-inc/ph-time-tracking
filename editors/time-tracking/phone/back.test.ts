@@ -1,6 +1,6 @@
 import { createBrowserHistory } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
-import { createBack } from "./back.js";
+import { createBack, stayPut } from "./back.js";
 
 /** A browser's history: a step in it takes a moment, a new entry doesn't. */
 function browser(states: unknown[] = [null]) {
@@ -303,5 +303,40 @@ describe("two apps on one page", () => {
     page.win.history.back();
     expect(await page.place()).toBe("1 of 2");
     expect(closed).toEqual(["menu"]);
+  });
+});
+
+describe("stayPut", () => {
+  const made = (scrollRestoration?: boolean | (() => boolean)) => {
+    let load: ((event: never) => void) | undefined;
+    const options: Parameters<typeof stayPut>[0]["options"] = {
+      scrollRestoration,
+    };
+    stayPut({ options, subscribe: (_, listener) => (load = listener) });
+    /** Whether the router brings back old places after this step. */
+    return (from: object, to: object, href = "/a") => {
+      load?.({
+        fromLocation: { href: "/a", state: from },
+        toLocation: { href, state: to },
+      } as never);
+      const { scrollRestoration: restores } = options;
+      return typeof restores === "function"
+        ? restores({ location: undefined as never })
+        : restores;
+    };
+  };
+
+  it("lets everything stay where it is when something opens or closes", () => {
+    const step = made(true);
+    expect(step({}, { appOpen: 1 })).toBe(false);
+    expect(step({ appOpen: 2 }, { appOpen: 1 })).toBe(false);
+    expect(step({ appOpen: 1 }, { appOpen: 0 })).toBe(false);
+  });
+  it("leaves other steps as they were", () => {
+    expect(made(true)({}, {})).toBe(true);
+    expect(made(true)({ appOpen: 1 }, {}, "/b")).toBe(true);
+    expect(made(() => true)({}, {}, "/b")).toBe(true);
+    expect(made(() => false)({}, {}, "/b")).toBe(false);
+    expect(made()({}, {}, "/b")).toBe(false);
   });
 });
