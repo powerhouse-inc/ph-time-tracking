@@ -339,7 +339,7 @@ export class Courier {
     const refused = (reason: string) =>
       ({ is: "refused", status: null, reason }) as const;
     if (now() - new Date(row.at).getTime() > TOO_LATE_MS)
-      return refused("The server was away for too long.");
+      return refused("It couldn’t be sent in time.");
     const webhook = await webhookById(db, row.webhook_id);
     if (!webhook) return refused("The webhook was removed.");
     if (webhook.paused && row.event !== "test")
@@ -353,7 +353,7 @@ export class Courier {
     const body = opened(row.body_sealed);
     const secret = opened(webhook.secret_sealed);
     if (!address || !body || secret === undefined)
-      return refused("The server’s key changed. Enter the address again.");
+      return refused("The address can’t be read any more. Enter it again.");
     return deliver(
       { address, secret },
       { id: row.id, event: row.event, body },

@@ -140,7 +140,8 @@ export function createUnsent(
       document && refusalOf(document, asked);
     if (due) {
       const refusal = refusalFor(actions);
-      if (refusal || due.missed) tell(refusal?.message ?? MISSED);
+      if (refusal) tell(reasonOf(refusal));
+      else if (due.missed) tell(MISSED);
     }
     for (const item of batch)
       item.settle(

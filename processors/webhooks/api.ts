@@ -131,7 +131,7 @@ function keyToSeal(): Buffer {
   if (key) return key;
   throw refused(
     "WEBHOOK_NO_KEY",
-    "This server has no key to encrypt with. Whoever runs it has to set PH_WORKFLOWS_SECRETS_MASTER_KEY.",
+    "Webhooks aren’t set up here yet. Ask whoever looks after your workspace.",
   );
 }
 
@@ -297,7 +297,7 @@ export async function testWebhook(
   if ((await stopOf(running(), row)) === "ADDRESS_UNREADABLE")
     throw refused(
       "ADDRESS_UNREADABLE",
-      "The server’s key changed. Enter the address again.",
+      "The address can’t be read any more. Enter it again.",
     );
   return deliveryInfo(await courier.test(row, by, space));
 }

@@ -2,6 +2,7 @@
  * What the drive's server says about the person: may they open it, and may
  * they change it. Taken over from Power BD.
  */
+import { plainError } from "../lib/plain-error.js";
 
 /** What a call to the server's permission service came back with. */
 export interface Answer<T = unknown> {
@@ -16,17 +17,17 @@ interface GraphQLBody {
   errors?: { message?: string; extensions?: { code?: string } }[];
 }
 
-const UNSAID = "The server refused without saying why.";
+const UNSAID = "refused without a reason";
 
 /** An HTTP status and GraphQL body, as an answer. */
 export function readAnswer(status: number, body: unknown): Answer {
   if (status === 401)
     return {
-      error: "Not signed in, or the session has ended.",
+      error: "You’re signed out. Please sign in again.",
       forbidden: true,
     };
   if (status < 200 || status >= 300)
-    return { error: `The server answered HTTP ${status}.` };
+    return { error: `Request failed: ${status}.` };
   const json = (body ?? {}) as GraphQLBody;
   const first = json.errors?.[0];
   if (first)
@@ -130,9 +131,33 @@ export function isUnanswered(error: unknown): boolean {
 const NO_CONNECTION =
   "No connection. This isn’t saved yet: try again when you are back online.";
 
+/** What a document says when it takes no change, in words for the person. */
+const REFUSALS: Record<string, string> = {
+  "A timer is already running": "A timer is already running.",
+  "No timer is running": "No timer is running any more.",
+  "End must be after start": "The end has to be after the start.",
+  "Entry not found": "This entry was deleted meanwhile.",
+  "Member not found": "This person isn’t in the team any more.",
+  "Member address already exists":
+    "Somebody with this address is in the team already.",
+  "Member id or address already exists":
+    "Somebody with this address is in the team already.",
+  "A currency has three letters": "A currency has three letters.",
+};
+
+/** Says that something didn’t work, in words for the person: “We couldn’t … ”. */
+export const inWords = (error: unknown, what: string): string =>
+  plainError(error, what).replaceAll("'", "’");
+
 /** Why a change failed, in words for the person. */
-export const reasonOf = (error: unknown): string =>
-  isUnanswered(error)
-    ? NO_CONNECTION
-    : ((error as Failure | undefined)?.response?.errors?.[0]?.message ??
-      (error instanceof Error ? error.message : String(error)));
+export function reasonOf(error: unknown, what = "save your change"): string {
+  if (isUnanswered(error)) return NO_CONNECTION;
+  const { response } = (error ?? {}) as Failure;
+  const first = response?.errors?.[0];
+  const message = first?.message ?? (error as Error | undefined)?.message ?? "";
+  const status = isSignIn.test(message) ? 401 : response?.status;
+  return (
+    REFUSALS[message] ??
+    inWords(response ? { ...first, message, status } : error, what)
+  );
+}

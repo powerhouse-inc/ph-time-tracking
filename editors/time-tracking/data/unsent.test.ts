@@ -233,6 +233,16 @@ it("leaves alone the timer that another device started meanwhile", async () => {
   expect(app.told).toHaveLength(1);
 });
 
+it("says in plain words what was refused when it was sent later", async () => {
+  const app = await open();
+  there.mode = `offline`;
+  await app.log.add(details, { start: STOPPED, end: START });
+  there.mode = `up`;
+  await app.unsent.flush();
+  expect(app.told).toEqual([`The end has to be after the start.`]);
+  expect(app.unsaved()).toBe(false);
+});
+
 /** The next write is answered with an error. */
 const answerOnce = (status: number, message: string) =>
   vi.mocked(there.source.execute).mockRejectedValueOnce(
@@ -244,7 +254,10 @@ const answerOnce = (status: number, message: string) =>
 it("takes back what the server refuses, says why, and goes on", async () => {
   const app = await open();
   answerOnce(200, `Forbidden`);
-  await expect(app.log.stop()).rejects.toThrow(/^Forbidden$/);
+  vi.spyOn(console, `error`).mockImplementation(() => {});
+  await expect(app.log.stop()).rejects.toThrow(
+    `We couldn’t save your change. You don’t have access to it.`,
+  );
   expect(app.sheet().running?.id).toBe(`x`);
   expect(app.unsaved()).toBe(false);
   expect(storage.length).toBe(0);

@@ -63,8 +63,8 @@ function Unread() {
   return (
     <Notice title="Your time didn’t load">
       <p>
-        The server doesn’t answer. Nothing is lost: what was saved is on the
-        server.
+        Nothing is lost: what was saved is still there. Check your connection
+        and try again.
       </p>
       {unsaved && <p>{UNSAVED}</p>}
       <button
@@ -167,7 +167,7 @@ function WithMenu({ path, children }: { path: string; children: ReactNode }) {
 }
 
 const UNSAVED =
-  "The server doesn’t answer. Your last changes aren’t saved yet. They are kept on this device and sent as soon as it answers again.";
+  "Your last changes aren’t saved yet. They are kept on this device and sent as soon as the connection is back.";
 
 function Banner() {
   const { failed, unsaved } = useDriveReading();
@@ -178,7 +178,7 @@ function Banner() {
       {unsaved
         ? UNSAVED
         : failed
-          ? "The server doesn’t answer. You see what was last loaded; the app keeps trying."
+          ? "We couldn’t load the latest changes. You see what was last loaded. Trying again…"
           : "You can look at this space, but not change it. An admin of the space can give you that right."}
     </p>
   );

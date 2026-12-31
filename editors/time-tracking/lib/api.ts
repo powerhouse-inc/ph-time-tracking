@@ -22,20 +22,21 @@ import type { Span } from "./time.js";
  */
 export class ChangeRefused extends Error {}
 
-const refuse = (cause: unknown): never => {
-  throw new ChangeRefused(reasonOf(cause), { cause });
+const refuse = (cause: unknown, what?: string): never => {
+  throw new ChangeRefused(reasonOf(cause, what), { cause });
 };
 
 let last: Promise<unknown> = Promise.resolve();
 /**
  * Runs changes one after the other. Leaving a field saves it and the click that
- * left it may stop the timer: those two must arrive in that order.
+ * left it may stop the timer: those two must arrive in that order. `what`
+ * completes “We couldn’t …”.
  */
-function inTurn<T>(work: () => Promise<T>): Promise<T> {
+function inTurn<T>(work: () => Promise<T>, what?: string): Promise<T> {
   const done = last
     .catch(() => undefined)
     .then(work)
-    .catch(refuse);
+    .catch((cause: unknown) => refuse(cause, what));
   last = done;
   return done;
 }
@@ -307,7 +308,7 @@ export async function importTime(
       inTurn(async () => {
         if (connection() !== drive) throw new Error("The space changed.");
         await work();
-      });
+      }, "finish the import");
     for (const kind of ["clients", "projects"] as const) {
       const saved = new Set(workspace?.[kind].map(({ id }) => id));
       while (result[kind] < plan[kind].length) {
@@ -364,7 +365,7 @@ export async function importTime(
       skip = 0;
     }
   } catch (error) {
-    result.error = error instanceof Error ? error.message : String(error);
+    result.error = reasonOf(error, "finish the import");
   }
   return result;
 }
@@ -380,7 +381,7 @@ export async function undoImport(
     await inTurn(async () => {
       if (connection() !== drive) throw new Error("The space changed.");
       await drive.write(sheetId, [sheet.deleteEntries({ ids })]);
-    });
+    }, "remove all of the entries");
     removed += ids.length;
     progress(removed);
   }

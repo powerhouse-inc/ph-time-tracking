@@ -2,6 +2,7 @@ import { useEditorFileDrop } from "@powerhousedao/reactor-browser";
 import { Upload } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { PageHeader, Stepper } from "../components/ui.js";
+import { reasonOf } from "../data/access.js";
 import { useDriveWritable } from "../data/drive-data.js";
 import { importTime, undoImport, type ImportResult } from "../lib/api.js";
 import {
@@ -72,7 +73,7 @@ export default function ImportPage() {
       setStage({
         plan,
         result,
-        undoError: error instanceof Error ? error.message : String(error),
+        undoError: reasonOf(error, "remove all of the entries"),
       });
     }
   }
@@ -184,8 +185,9 @@ function Choose({ onChoose }: { onChoose: (selection: Selection) => void }) {
         })),
       );
       onChoose({ id: crypto.randomUUID(), files: texts });
-    } catch {
-      setError("Couldn’t open the files. Choose them again.");
+    } catch (cause) {
+      console.error("Time Tracking: no files", cause);
+      setError("We couldn’t open the files. Choose them again.");
       setReading(false);
     }
   }

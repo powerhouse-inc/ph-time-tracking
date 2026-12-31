@@ -38,8 +38,7 @@ async function post(
   }
 }
 
-const unreachable = (failed: string) =>
-  `The server could not be reached (${failed}).`;
+const unreachable = (failed: string) => `Network error: ${failed}`;
 
 /** Reads the drive itself: allowed, signed out, refused, or unreachable. */
 export async function probeDrive(

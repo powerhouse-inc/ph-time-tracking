@@ -1,5 +1,6 @@
 /** The space's webhooks, as its server keeps them. */
 import { ask } from "../data/access-api.js";
+import { inWords } from "../data/access.js";
 import { ChangeRefused } from "./api.js";
 
 export const EVENTS = [
@@ -58,8 +59,12 @@ const DELIVERY = "{ id at event about result status reason tries nextAt }";
 const here = () => `${location.origin}${location.pathname}`;
 
 export function webhooksOf(base: string, driveId: string) {
-  /** One call; its other arguments with their types, as `id: "ID!"`. */
+  /**
+   * One call; its other arguments with their types, as `id: "ID!"`. `what`
+   * completes “We couldn’t …”.
+   */
   const call = async <T>(
+    what: string,
     kind: "query" | "mutation",
     name: string,
     types: Record<string, string>,
@@ -75,7 +80,7 @@ export function webhooksOf(base: string, driveId: string) {
       }`,
       { driveId, ...given },
     );
-    if (!data) throw new ChangeRefused(error);
+    if (!data) throw new ChangeRefused(inWords(error, what));
     return data[name]!;
   };
   const id = { id: "ID!" };
@@ -83,6 +88,7 @@ export function webhooksOf(base: string, driveId: string) {
   return {
     list: () =>
       call<{ canKeepAddresses: boolean; webhooks: Webhook[] }>(
+        "load the webhooks",
         "query",
         "tt_webhooks",
         {},
@@ -91,6 +97,7 @@ export function webhooksOf(base: string, driveId: string) {
       ),
     deliveries: (webhook: string) =>
       call<Delivery[]>(
+        "load what was sent",
         "query",
         "tt_webhookDeliveries",
         id,
@@ -99,6 +106,7 @@ export function webhooksOf(base: string, driveId: string) {
       ),
     add: (values: WebhookInput) =>
       call<Webhook>(
+        "add the webhook",
         "mutation",
         "tt_addWebhook",
         input,
@@ -107,6 +115,7 @@ export function webhooksOf(base: string, driveId: string) {
       ),
     change: (webhook: string, values: WebhookInput) =>
       call<Webhook>(
+        "save the webhook",
         "mutation",
         "tt_changeWebhook",
         { ...id, ...input },
@@ -115,6 +124,7 @@ export function webhooksOf(base: string, driveId: string) {
       ),
     pause: (webhook: string, paused: boolean) =>
       call<Webhook>(
+        paused ? "pause the webhook" : "start the webhook again",
         "mutation",
         "tt_pauseWebhook",
         { ...id, paused: "Boolean!" },
@@ -123,6 +133,7 @@ export function webhooksOf(base: string, driveId: string) {
       ),
     test: (webhook: string) =>
       call<Delivery>(
+        "send the test",
         "mutation",
         "tt_testWebhook",
         id,
@@ -130,7 +141,9 @@ export function webhooksOf(base: string, driveId: string) {
         DELIVERY,
       ),
     remove: (webhook: string) =>
-      call<boolean>("mutation", "tt_removeWebhook", id, { id: webhook }),
+      call<boolean>("remove the webhook", "mutation", "tt_removeWebhook", id, {
+        id: webhook,
+      }),
   };
 }
 export type WebhookApi = ReturnType<typeof webhooksOf>;

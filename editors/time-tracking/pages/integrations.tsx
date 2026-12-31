@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { EmptyState, PageHeader } from "../components/ui.js";
 import { WebhookDialog } from "../components/webhook-dialog.js";
 import { WebhookRow } from "../components/webhook-row.js";
+import { reasonOf } from "../data/access.js";
 import { useDriveServer } from "../data/drive-data.js";
 import { webhooksOf, type Webhook } from "../lib/webhooks.js";
 
@@ -20,10 +21,10 @@ export default function IntegrationsPage() {
         {server ? (
           <Webhooks base={server.base} driveId={server.driveId} />
         ) : (
-          <EmptyState title="Webhooks need a server">
+          <EmptyState title="Webhooks aren’t available here">
             <p>
               This space is only in this browser. Webhooks work in a space that
-              a Switchboard keeps.
+              you share with your team.
             </p>
           </EmptyState>
         )}
@@ -45,7 +46,7 @@ function Webhooks({ base, driveId }: { base: string; driveId: string }) {
           setLoaded(list);
           setProblem(undefined);
         },
-        (error: Error) => setProblem(error.message),
+        (error: unknown) => setProblem(reasonOf(error, "load the webhooks")),
       ),
     [api],
   );
@@ -84,10 +85,17 @@ function Webhooks({ base, driveId }: { base: string; driveId: string }) {
       ) : !loaded ? (
         <p className="px-4 py-6 text-tt-muted">Loading…</p>
       ) : !loaded.canKeepAddresses ? (
-        <p className="px-4 py-6 text-tt-muted">
-          This server has no key to encrypt addresses with. Whoever runs it has
-          to set PH_WORKFLOWS_SECRETS_MASTER_KEY.
-        </p>
+        <div className="px-4 py-6 text-tt-muted">
+          <p>
+            Webhooks aren’t set up here yet. Ask whoever looks after your
+            workspace.
+          </p>
+          <details className="mt-2 text-xs wrap-anywhere">
+            <summary className="cursor-pointer">Technical details</summary>
+            PH_WORKFLOWS_SECRETS_MASTER_KEY has to be set. It encrypts the
+            addresses of the webhooks.
+          </details>
+        </div>
       ) : loaded.webhooks.length === 0 ? (
         <p className="px-4 py-6 text-tt-muted">
           No webhooks yet. Power Chat, Slack and Discord work at once, and any

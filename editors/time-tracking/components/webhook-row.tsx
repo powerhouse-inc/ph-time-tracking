@@ -32,7 +32,7 @@ function stateOf(webhook: Webhook): [text: string, color: string] {
     ];
   if (webhook.stopped === "ADDRESS_UNREADABLE")
     return [
-      "Stopped: the server’s key changed. Edit it and enter the address again.",
+      "Stopped: its address can’t be read any more. Edit it and enter the address again.",
       "text-tt-bad",
     ];
   if (webhook.paused) return ["Paused", "text-tt-warn"];

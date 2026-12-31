@@ -148,7 +148,7 @@ it("says that the server doesn’t answer, and keeps what was loaded", async () 
   vi.mocked(fetch).mockRejectedValue(new TypeError(`Failed to fetch`));
   await live.refresh();
   const { error, documents } = live.getSnapshot();
-  expect(error).toMatch(/could not be reached/);
+  expect(error).toMatch(/^Network error/);
   expect(documents).toHaveLength(120);
 });
 

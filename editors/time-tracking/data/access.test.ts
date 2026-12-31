@@ -1,9 +1,12 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
+  inWords,
   isUnanswered,
   NoAnswer,
+  readAnswer,
   reasonOf,
   Refused,
+  VIEW_ONLY,
   wasRefused,
 } from "./access.js";
 
@@ -37,8 +40,23 @@ it.each([
 
 it("says why in plain words", () => {
   expect(reasonOf(new TypeError(`Load failed`))).toMatch(/^No connection\./);
-  expect(reasonOf(answered(200, `Forbidden`))).toBe(`Forbidden`);
-  expect(reasonOf(new Error(`No timer is running`))).toBe(
-    `No timer is running`,
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  expect(reasonOf(answered(200, `Forbidden`))).toBe(
+    `We couldn’t save your change. You don’t have access to it.`,
   );
+  expect(reasonOf(answered(401, `Not signed in`), `add this person`)).toBe(
+    `We couldn’t add this person. Please sign in again.`,
+  );
+  expect(reasonOf(new Refused(`No timer is running`))).toBe(
+    `No timer is running any more.`,
+  );
+  expect(reasonOf(new Error(VIEW_ONLY))).toBe(VIEW_ONLY);
+  // What webhooks and others get from here isn't for people yet either.
+  for (const { error } of [
+    readAnswer(502, null),
+    readAnswer(200, { errors: [{}] }),
+  ])
+    expect(inWords(error, `load the webhooks`)).toMatch(
+      /^We couldn’t load the webhooks\. Please try again/,
+    );
 });

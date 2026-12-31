@@ -75,7 +75,11 @@ function treeOf(drive: PHDocument): NodeLike[] {
 
 const fileIds = (nodes: readonly NodeLike[]) =>
   nodes.filter((n) => n.kind === "file").map((n) => n.id);
-const say = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const say = (e: unknown) => {
+  // The page only says that nothing new came.
+  console.error("Couldn’t load the space:", e);
+  return e instanceof Error ? e.message : String(e);
+};
 
 export function createLiveDrive(
   driveId: string,

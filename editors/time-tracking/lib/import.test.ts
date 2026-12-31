@@ -215,7 +215,7 @@ it("yields between batches, stops at failure, resumes and undoes only confirmed 
       entries: 500,
       clients: 1,
       projects: 1,
-      error: "Offline",
+      error: "We couldn’t finish the import. Please try again.",
     });
     expect(progress).toEqual([0, 0, 500]);
     const done = await importTime(
@@ -276,7 +276,9 @@ it("recognizes a batch that reached the sheet before the reply was lost", async 
   });
   try {
     const stopped = await importTime(pending, () => {});
-    expect(stopped.error).toBe("Lost reply");
+    expect(stopped.error).toBe(
+      "We couldn’t finish the import. Please try again.",
+    );
     const done = await importTime(pending, () => {}, stopped);
     expect(done.error).toBeUndefined();
     expect(done.entries).toBe(1);
