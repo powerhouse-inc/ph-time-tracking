@@ -322,7 +322,7 @@
       display: none;
     }
   }
-  .tt-table tbody tr:last-child > * {
+  .tt-table tbody tr:last-child > :where(th, td) {
     border-bottom: 0;
   }
   .tt-table :is(th, td)[data-number] {
