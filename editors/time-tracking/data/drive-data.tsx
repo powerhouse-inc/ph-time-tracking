@@ -294,7 +294,9 @@ export function useDriveDocuments(): readonly PHDocument[] {
   const { backend, documents } = useDrive();
   const snapshot = useSnapshot(backend);
   if (backend.kind === "connect") return documents ?? NONE;
-  if (!snapshot || snapshot.status === "loading") use(backend.ready);
+  // Each time, not only while it loads: when the records came between React's
+  // two tries, the second one did without it, and React threw (error 520).
+  use(backend.ready);
   return snapshot?.documents ?? NONE;
 }
 
