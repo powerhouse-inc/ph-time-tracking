@@ -21,11 +21,13 @@ export function PhoneMenu({
     close.current = onClose;
   });
   const isOpen = stage === "open";
-  // The page behind takes the focus again only once the menu has gone.
+  // Once the menu has gone the focus goes back, unless something took it since.
   useEffect(() => {
     const before = document.activeElement;
     return () => {
-      if (before instanceof HTMLElement) before.focus({ preventScroll: true });
+      const isFree = document.activeElement === document.body;
+      if (isFree && before instanceof HTMLElement)
+        before.focus({ preventScroll: true });
     };
   }, []);
   useEffect(() => {
