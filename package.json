@@ -1,6 +1,6 @@
 {
   "name": "@powerhousedao/ph-time-tracking",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Time tracking for a team in Powerhouse Connect: a timer, a calendar, timesheets and reports.",
   "license": "AGPL-3.0-only",
   "repository": {
