@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import {
+  gateVerdict,
   inWords,
   isUnanswered,
   NoAnswer,
@@ -59,4 +60,16 @@ it("says why in plain words", () => {
     expect(inWords(error, `load the webhooks`)).toMatch(
       /^We couldn’t load the webhooks\. Please try again/,
     );
+});
+
+it("asks for a new sign-in when it has run out, and for an admin only when one can help", () => {
+  const me = "0x01";
+  expect(gateVerdict({ kind: "anonymous" }, undefined)).toEqual({
+    kind: "anonymous",
+  });
+  expect(gateVerdict({ kind: "anonymous" }, me)).toEqual({ kind: "ended" });
+  expect(gateVerdict({ kind: "unauthorized" }, me)).toEqual({
+    kind: "unauthorized",
+    address: me,
+  });
 });

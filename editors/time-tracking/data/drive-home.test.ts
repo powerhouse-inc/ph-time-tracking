@@ -88,3 +88,24 @@ it("opens a drive that is only in this browser without waiting", async () => {
   await vi.advanceTimersByTimeAsync(0);
   expect(home).toEqual({ kind: `here` });
 });
+
+it("keeps to the server of a drive when the directory has lost it, as after a refused sign-in", async () => {
+  const kept = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => kept.set(key, value),
+  });
+  const open = (found: boolean) =>
+    homeOf(
+      {
+        locate: () =>
+          Promise.resolve(
+            found ? { base: `https://sb.example.org` } : undefined,
+          ),
+      } as unknown as Directory,
+      `team`,
+    );
+  const home = { kind: `server`, base: `https://sb.example.org` };
+  expect(await open(true)).toEqual(home);
+  expect(await open(false)).toEqual(home);
+});

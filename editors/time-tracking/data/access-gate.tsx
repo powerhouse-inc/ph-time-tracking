@@ -7,11 +7,16 @@ import { useEffect, useState, type ReactNode } from "react";
 import { probeDrive } from "./access-api.js";
 import { gateVerdict, type Verdict } from "./access.js";
 import { homeOf } from "./drive-home.js";
+import {
+  askTwice,
+  useOpenWhenAccepted,
+  useSignInAgain,
+} from "./sign-in-again.js";
 
 /**
  * Says why the space won't open instead of showing an empty app: signed out,
  * it offers sign-in; signed in without access, it shows the address an admin
- * needs to add. The app loads alongside the question, so nobody waits for it.
+ * needs to add; with a sign-in that has run out, it asks for a new one. The app loads alongside the question, so nobody waits for it.
  */
 export function AccessGate({
   driveId,
@@ -31,7 +36,8 @@ export function AccessGate({
     void (async () => {
       const home = await homeOf(directory, driveId);
       if (home.kind !== "server") return;
-      const probe = await probeDrive(home.base, driveId);
+      const ask = () => probeDrive(home.base, driveId);
+      const probe = await askTwice(ask, !!me);
       if (current) setAnswer({ key, verdict: gateVerdict(probe, me) });
     })();
     return () => {
@@ -40,6 +46,22 @@ export function AccessGate({
   }, [directory, driveId, key, me]);
 
   const verdict = answer?.key === key ? answer.verdict : undefined;
+  const signInAgain = useSignInAgain();
+  useOpenWhenAccepted(verdict?.kind === "ended", async () => {
+    const home = await homeOf(directory, driveId);
+    return home.kind === "server" ? probeDrive(home.base, driveId) : home;
+  });
+  if (verdict?.kind === "ended")
+    return (
+      <Notice title="Your sign-in has run out">
+        <p>
+          Sign in again to go on. Nothing is lost: your time is as you left it.
+        </p>
+        <button type="button" className="tt-btn-primary" onClick={signInAgain}>
+          Sign in again
+        </button>
+      </Notice>
+    );
   if (verdict?.kind === "anonymous")
     return (
       <Notice title="Sign in to track your time">

@@ -32,9 +32,31 @@ export function homeOf(
 export const forgetHome = (directory: Directory, driveId: string) =>
   homes.get(directory ?? NO_DIRECTORY)?.delete(driveId);
 
+const KEPT = "ph-time-tracking:drive-server:";
+/** The server a drive was found on before, kept in this browser. */
+function lastServer(driveId: string): string | undefined {
+  try {
+    return localStorage.getItem(KEPT + driveId) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+function keepServer(driveId: string, base: string): void {
+  try {
+    localStorage.setItem(KEPT + driveId, base);
+  } catch {
+    // Without it, the next visit asks the directory alone.
+  }
+}
+
 const ASK_AGAIN_MS = 100;
 const MOST_ASKED = 100;
 
+/**
+ * The directory knows a drive by its sync, which is missing when the server
+ * refused or could not be reached as the page loaded. Such a drive is not kept
+ * here: taken for an empty one, it would offer to be set up a second time.
+ */
 async function place(
   directory: Directory,
   driveId: string,
@@ -42,7 +64,12 @@ async function place(
   for (let asked = 1; ; asked++) {
     const wasMoving = isMoving(driveId);
     const entry = await directory?.locate(driveId).catch(() => undefined);
-    if (entry) return { kind: "server", base: entry.base };
+    if (entry) {
+      keepServer(driveId, entry.base);
+      return { kind: "server", base: entry.base };
+    }
+    const base = lastServer(driveId);
+    if (base) return { kind: "server", base };
     if (asked >= MOST_ASKED || !(wasMoving || isMoving(driveId)))
       return { kind: "here" };
     await new Promise((resolve) => setTimeout(resolve, ASK_AGAIN_MS));
