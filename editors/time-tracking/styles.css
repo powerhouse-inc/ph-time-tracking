@@ -213,6 +213,15 @@
   .tt-timerbar {
     @apply relative z-30 flex flex-none flex-wrap items-center gap-x-2 gap-y-1 border-b border-tt-line bg-tt-surface px-3 py-2 shadow-tt-panel;
   }
+  /* iOS blurs what lies at the upper edge of a page, unless it is sticky and has
+     a colour, which iOS then also puts behind the clock. Nothing moves by it. Only
+     iPhones and iPads know -webkit-touch-callout. */
+  @supports (-webkit-touch-callout: none) {
+    .tt-timerbar {
+      position: sticky;
+      top: 0;
+    }
+  }
   .tt-timer-text {
     @apply min-h-10 w-full rounded-lg border border-transparent bg-transparent px-3 text-base text-tt-text;
   }
